@@ -2,6 +2,7 @@ import Head from 'next/head'
 import Image from 'next/image'
 import Link from 'next/link'
 import Layout from '../components/layout_blank'
+import Snow from '../components/snow'
 import gradientStyles from '../styles/gradientBg.module.scss'
 
 export default function Home() {
@@ -29,6 +30,7 @@ export default function Home() {
       </Head>
       <div className={gradientStyles.gradientContainer}>
         <section className="hero is-fullheight" style={{position: 'relative'}}>
+          <Snow />
           <div className="hero-body">
             <div className="container has-text-centered">
               <div className="content is-large">

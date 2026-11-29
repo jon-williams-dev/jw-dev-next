@@ -1,8 +1,9 @@
-// The /jw-overlap overview, under the items: what each person has got done (this week, this month or
-// all time) and jobs done per week. People keep a fixed order, so it shows progress, not a ranking.
+// The /jw-overlap overview, under the items: what each person has on (jobs, and their workload by
+// effort), what they've got done (this week, this month or all time) and jobs done per week. People
+// keep a fixed order, so it shows progress, not a ranking.
 
 import { useState } from 'react'
-import { addDays, fmtShort, ownerOrder, ownerStats, weekOf, weeklyDone } from '../lib/overlap'
+import { EFFORT_WEIGHTS, addDays, fmtShort, ownerOrder, ownerStats, weekOf, weeklyDone } from '../lib/overlap'
 import styles from '../styles/overlap.module.scss'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
@@ -28,6 +29,8 @@ export default function Overview({ project }) {
     if (!rows.length) return null
     const colour = ownerColours(project)
     const top = Math.max(...rows.map((r) => r.done), 1)
+    const heaviest = Math.max(...rows.map((r) => r.workload), 1)
+    const unrated = project.items.filter((i) => !EFFORT_WEIGHTS[i.effort] && !['Done', 'Cancelled'].includes(i.state)).length
 
     return (
         <section className={styles.card} aria-labelledby="overview-title">
@@ -47,6 +50,7 @@ export default function Overview({ project }) {
                             <th scope="col">Who</th>
                             <th scope="col" className={styles.num}>Assigned</th>
                             <th scope="col" className={styles.num}>Open</th>
+                            <th scope="col">Open workload</th>
                             <th scope="col">Jobs done</th>
                             <th scope="col" className={styles.num}>On time</th>
                             <th scope="col" className={styles.num}>Overdue now</th>
@@ -59,12 +63,12 @@ export default function Overview({ project }) {
                                 <td className={styles.num}>{r.assigned}</td>
                                 <td className={styles.num}>{r.open}</td>
                                 <td>
-                                    <div className={styles.doneCell}>
-                                        <span className={styles.doneBar} aria-hidden="true">
-                                            {r.done > 0 && <span style={{ width: `${(r.done / top) * 100}%`, background: colour(r.owner) }} />}
-                                        </span>
-                                        <strong>{r.done}</strong>
-                                    </div>
+                                    <Bar value={r.workload} max={heaviest} colour={colour(r.owner)} />
+                                    {r.unrated > 0 && <span className={styles.cellNote}>{r.unrated} not rated yet</span>}
+                                </td>
+                                <td>
+                                    <Bar value={r.done} max={top} colour={colour(r.owner)} />
+                                    {r.done > 0 && <span className={styles.cellNote}>workload {r.workloadDone}</span>}
                                 </td>
                                 <td className={styles.num}>{r.done ? `${Math.round((r.onTime / r.done) * 100)}%` : <span className={styles.muted}>–</span>}</td>
                                 <td className={styles.num}>{r.overdue ? <span className={styles.overdueNote}>{r.overdue}</span> : <span className={styles.muted}>0</span>}</td>
@@ -77,10 +81,24 @@ export default function Overview({ project }) {
             <WeeklyChart project={project} today={today} colour={colour} />
 
             <p className={styles.boardNote}>
-                Assigned and Open are everyone’s jobs right now (cancelled ones aside); Jobs done and On time are for the period chosen above.
-                {' '}A shared job counts for each of its owners, and on time means done by its end date.
+                Workload adds up each job’s effort: {Object.entries(EFFORT_WEIGHTS).map(([e, n]) => `${e} ${n}`).join(' · ')}.
+                {' '}{unrated > 0 ? `${unrated} open job${unrated === 1 ? ' isn’t' : 's aren’t'} rated yet and count as Moderate until they are.` : 'Every open job is rated.'}
+                {' '}Assigned, Open and workload are everyone’s jobs right now (cancelled ones aside); Jobs done and On time are for the period chosen above.
+                {' '}A shared job counts in full for each of its owners, and on time means done by its end date.
             </p>
         </section>
+    )
+}
+
+// A bar from the left, as long as `value` is of `max`, with the number after it.
+function Bar({ value, max, colour }) {
+    return (
+        <div className={styles.barCell}>
+            <span className={styles.barTrack} aria-hidden="true">
+                {value > 0 && <span style={{ width: `${(value / max) * 100}%`, background: colour }} />}
+            </span>
+            <strong>{value}</strong>
+        </div>
     )
 }
 

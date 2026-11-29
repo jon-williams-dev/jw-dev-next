@@ -2,7 +2,7 @@
 // by the hallway screen's /stauperle13/overlap (look only: leave out the on… handlers).
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { PRIORITIES, PRIORITY_COLOURS, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, ownersOf, projectProgress, sequenced, shortUrl, ticket, toMs } from '../lib/overlap'
+import { EFFORTS, EFFORT_HINTS, PRIORITIES, PRIORITY_COLOURS, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, ownersOf, projectProgress, sequenced, shortUrl, ticket, toMs } from '../lib/overlap'
 import styles from '../styles/overlap.module.scss'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
@@ -119,13 +119,15 @@ export function Links({ urls, max = Infinity }) {
 
 // Within a group any chosen value will do (Elena or Jonny); across groups all must match.
 // `today` keeps the items whose dates take in today, `overdue` those past their dates and not done.
-export const NO_FILTER = { hideDone: false, today: false, overdue: false, owners: [], priorities: [], tags: [] }
-export const isFiltering = (f) => f.hideDone || f.today || f.overdue || f.owners.length > 0 || f.priorities.length > 0 || f.tags.length > 0
+export const NO_FILTER = { hideDone: false, today: false, overdue: false, owners: [], priorities: [], efforts: [], tags: [] }
+const NOT_RATED = 'Not rated'
+export const isFiltering = (f) => f.hideDone || f.today || f.overdue || f.owners.length > 0 || f.priorities.length > 0 || f.efforts.length > 0 || f.tags.length > 0
 export const matches = (item, f) => !(f.hideDone && item.state === 'Done')
     && (!f.today || isToday(item, todayLocal()))
     && (!f.overdue || isOverdue(item, todayLocal()))
     && (!f.owners.length || ownersOf(item).some((o) => f.owners.includes(o)))
     && (!f.priorities.length || f.priorities.includes(item.priority))
+    && (!f.efforts.length || f.efforts.includes(item.effort || NOT_RATED))
     && (!f.tags.length || item.tags.some((t) => f.tags.includes(t)))
 
 // Chips to narrow down a busy project: only the choices its items actually have.
@@ -135,6 +137,7 @@ export function FilterBar({ project, filter, setFilter, count }) {
     const groups = [
         ['owners', 'Owner', distinct(project.items.flatMap(ownersOf))],
         ['priorities', 'Priority', [...PRIORITIES].reverse().filter((p) => project.items.some((i) => i.priority === p))],
+        ['efforts', 'Effort', [...EFFORTS, NOT_RATED].filter((e) => project.items.some((i) => (i.effort || NOT_RATED) === e))],
         ['tags', 'Tag', distinct(project.items.flatMap((i) => i.tags))],
     ].filter(([, , values]) => values.length > 1)
     const toggle = (key, value) => setFilter((f) => ({ ...f, [key]: f[key].includes(value) ? f[key].filter((v) => v !== value) : [...f[key], value] }))
@@ -229,6 +232,19 @@ function WarningIcon({ label }) {
             <path d="M8 6v3.5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
             <circle cx="8" cy="11.8" r="0.9" fill="#fff" />
         </svg>
+    )
+}
+
+// The effort as a word and five dots, one more filled for each level up; the hint on hover.
+function EffortTag({ value }) {
+    const level = EFFORTS.indexOf(value) + 1
+    return (
+        <span className={styles.effortTag} title={`${value} effort: ${EFFORT_HINTS[value]}`}>
+            <svg width="26" height="6" viewBox="0 0 26 6" aria-hidden="true">
+                {EFFORTS.map((e, i) => <circle key={e} cx={3 + i * 5} cy="3" r="2" className={i < level ? styles.effortOn : ''} />)}
+            </svg>
+            {value}
+        </span>
     )
 }
 
@@ -360,7 +376,10 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                                 </span>
                             </td>
                             <td className={styles.progressCell}>
-                                <PriorityTag value={item.priority} />
+                                <span className={styles.progressMeta}>
+                                    <PriorityTag value={item.priority} />
+                                    {item.effort && <EffortTag value={item.effort} />}
+                                </span>
                                 <Progress value={item.progress} label={`${item.name} progress`} colour={item.colour} />
                             </td>
                             {onOpen && (

@@ -3,7 +3,7 @@ import Image from 'next/image'
 import { Inter } from 'next/font/google'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
-    ITEM_STATES, PRIORITIES, PROJECT_STATUSES,
+    EFFORTS, EFFORT_HINTS, ITEM_STATES, PRIORITIES, PROJECT_STATUSES,
     blankItem, blankProject, cleanKey, coloured, dailyUpdate, fmtRange, followsDates, fullUrl, isDate,
     lateDependencies, numbered, paced, parseTags, projectProgress, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
 } from '../lib/overlap'
@@ -549,6 +549,16 @@ function ItemEditor({ item, project, isNew, onSave, onDelete, onClose }) {
                         )} />
                     <Field label="State">{(a) => <select {...a} value={draft.state}
                         onChange={(e) => setDraft((d) => ({ ...withState(d, e.target.value), manualProgress: e.target.value === 'In progress' ? false : d.manualProgress }))}>{ITEM_STATES.map((s) => <option key={s}>{s}</option>)}</select>}</Field>
+                    <Field label="Effort" wide hint={draft.effort ? EFFORT_HINTS[draft.effort] : 'How demanding is it overall, not how long it runs? Until it’s rated it counts as Moderate.'}>
+                        {(a) => (
+                            <div id={a.id} className={styles.effortPicker} role="radiogroup" aria-label="Effort">
+                                {EFFORTS.map((e) => (
+                                    <button key={e} type="button" role="radio" aria-checked={draft.effort === e} title={EFFORT_HINTS[e]}
+                                        onClick={() => setDraft((d) => ({ ...d, effort: d.effort === e ? '' : e }))}>{e}</button>
+                                ))}
+                            </div>
+                        )}
+                    </Field>
 
                     <fieldset className={`${styles.field} ${styles.wide}`} aria-describedby={errors.dependsOn ? 'deps-error' : undefined}>
                         <legend>Depends on</legend>

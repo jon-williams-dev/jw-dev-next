@@ -323,6 +323,26 @@
   }
 }
 
+// An item's effort, picked like a tag (one of five; clicking the chosen one clears it).
+.effortPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+
+  button {
+    min-height: 32px !important;
+    padding: 0 0.8rem !important;
+    border-radius: 999px !important;
+    font-size: 0.85rem !important;
+
+    &[aria-checked='true'] {
+      background: var(--accent) !important;
+      border-color: var(--accent) !important;
+      color: var(--accent-text) !important;
+    }
+  }
+}
+
 .filterGroup {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1013,9 +1033,25 @@
   .grip { cursor: grabbing !important; }
 }
 
-// Priority above the progress bar, in one column.
-.progressCell {
-  .prio { margin-bottom: 0.3rem; }
+// Priority and effort above the progress bar, in one column.
+.progressMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.8rem;
+  margin-bottom: 0.3rem;
+}
+
+.effortTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+
+  circle { fill: var(--line); }
+  .effortOn { fill: currentColor; }
 }
 
 .progressCell .progress {
@@ -1382,16 +1418,16 @@
   .num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 }
 
-.doneCell {
+.barCell {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-width: 180px;
+  min-width: 150px;
 
   strong { min-width: 2.5rem; font-variant-numeric: tabular-nums; }
 }
 
-.doneBar {
+.barTrack {
   flex: 1;
   height: 10px;
 

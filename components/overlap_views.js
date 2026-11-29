@@ -118,11 +118,13 @@ export function Links({ urls, max = Infinity }) {
 // ── filters ──────────────────────────────────────────────────────────────────
 
 // Within a group any chosen value will do (Elena or Jonny); across groups all must match.
-export const NO_FILTER = { hideDone: false, owners: [], priorities: [], tags: [] }
+// `today` keeps the items whose dates take in today.
+export const NO_FILTER = { hideDone: false, today: false, owners: [], priorities: [], tags: [] }
 // "Elena, Jonny" (or "Elena & Jonny") is two owners.
 const ownersOf = (item) => item.owner.split(/[,&]/).map((o) => o.trim()).filter(Boolean)
-export const isFiltering = (f) => f.hideDone || f.owners.length > 0 || f.priorities.length > 0 || f.tags.length > 0
+export const isFiltering = (f) => f.hideDone || f.today || f.owners.length > 0 || f.priorities.length > 0 || f.tags.length > 0
 export const matches = (item, f) => !(f.hideDone && item.state === 'Done')
+    && (!f.today || isToday(item, todayLocal()))
     && (!f.owners.length || ownersOf(item).some((o) => f.owners.includes(o)))
     && (!f.priorities.length || f.priorities.includes(item.priority))
     && (!f.tags.length || item.tags.some((t) => f.tags.includes(t)))
@@ -140,6 +142,7 @@ export function FilterBar({ project, filter, setFilter, count }) {
     return (
         <div className={styles.filters} role="group" aria-label="Show only">
             <button type="button" aria-pressed={filter.hideDone} onClick={() => setFilter((f) => ({ ...f, hideDone: !f.hideDone }))}>Hide done</button>
+            <button type="button" aria-pressed={filter.today} onClick={() => setFilter((f) => ({ ...f, today: !f.today }))}>Today</button>
             {groups.map(([key, label, values]) => (
                 <span key={key} className={styles.filterGroup} role="group" aria-label={label}>
                     <span className={styles.filterLabel}>{label}</span>

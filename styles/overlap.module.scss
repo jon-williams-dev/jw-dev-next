@@ -1019,8 +1019,8 @@
 // The name, and the info icon after it when there's a description or notes.
 .nameRow {
   display: flex;
-  align-items: center;
-  gap: 0.35rem;
+  align-items: flex-end; // the icon on the title's line, under the reference
+  gap: 0.3rem;
   min-width: 11rem;
 
   .itemName { min-width: 0; } // so the icon sits right after a short name
@@ -1028,8 +1028,10 @@
 
 .infoButton {
   flex: none;
-  width: 24px;
-  min-height: 24px !important;
+  width: 20px;
+  height: 20px;
+  min-height: 20px !important;
+  margin-bottom: 1px;
   padding: 0 !important;
   border: 0 !important;
   background: none !important;

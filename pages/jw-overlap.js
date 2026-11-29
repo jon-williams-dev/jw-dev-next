@@ -365,6 +365,9 @@ function Modal({ title, onClose, children }) {
     )
 }
 
+// Every tag used in the project, on it or its items, A to Z.
+const tagsIn = (project) => [...new Set([...project.tags, ...project.items.flatMap((i) => i.tags)])].sort((a, b) => a.localeCompare(b))
+
 // The form's copy of a project or item: tags as text, the rest as stored.
 const toDraft = (v) => ({ ...v, tagsText: v.tags.join(', '), links: v.links || [] })
 const fromDraft = ({ tagsText, ...v }) => ({ ...v, name: v.name.trim(), owner: parseTags(v.owner.replace(/&/g, ',')).join(', '), tags: parseTags(tagsText), progress: Number(v.progress), links: v.links.map(fullUrl).filter(Boolean) })
@@ -392,7 +395,13 @@ function Field({ label, error, children, wide, hint }) {
 // Name, dates, owner, progress, priority, tags, description, notes and links: shared by both editors.
 // A project's progress comes from its items, so it gets `progressNote` instead of a slider;
 // an item passes `onProgress` to keep its state in step.
-function CommonFields({ draft, set, setDraft, errors, progressNote, onProgress, progressExtra }) {
+// `knownTags` are the tags already used, offered as chips to pick from.
+function CommonFields({ draft, set, setDraft, errors, progressNote, onProgress, progressExtra, knownTags = [] }) {
+    const chosen = parseTags(draft.tagsText)
+    const toggleTag = (tag) => setDraft((d) => {
+        const tags = parseTags(d.tagsText)
+        return { ...d, tagsText: (tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]).join(', ') }
+    })
     return (
         <>
             <Field label="Name *" error={errors.name} wide>{(a) => <input {...a} value={draft.name} onChange={set('name')} autoFocus />}</Field>
@@ -410,7 +419,18 @@ function CommonFields({ draft, set, setDraft, errors, progressNote, onProgress, 
                     {(a) => <><input {...a} type="range" min={0} max={100} step={5} value={draft.progress} onChange={onProgress || set('progress')} />{progressExtra}</>}
                 </Field>
             )}
-            <Field label="Tags" hint="Separate with commas">{(a) => <input {...a} value={draft.tagsText} onChange={set('tagsText')} />}</Field>
+            <Field label="Tags" wide={knownTags.length > 0} hint={knownTags.length ? 'Pick from the ones already used, or type new ones, separated with commas' : 'Separate with commas'}>
+                {(a) => (
+                    <>
+                        <input {...a} value={draft.tagsText} onChange={set('tagsText')} />
+                        {knownTags.length > 0 && (
+                            <div className={styles.tagPicker} role="group" aria-label="Tags already used">
+                                {knownTags.map((t) => <button key={t} type="button" aria-pressed={chosen.includes(t)} onClick={() => toggleTag(t)}>{t}</button>)}
+                            </div>
+                        )}
+                    </>
+                )}
+            </Field>
             <Field label="Description" wide>{(a) => <textarea {...a} rows={2} value={draft.description} onChange={set('description')} />}</Field>
             <Field label="Notes" wide>{(a) => <textarea {...a} rows={2} value={draft.notes} onChange={set('notes')} />}</Field>
             <LinkFields links={draft.links} error={errors.links} onChange={(links) => setDraft((d) => ({ ...d, links }))} />
@@ -458,7 +478,7 @@ function ProjectEditor({ project, isNew, onSave, onDelete, onClose }) {
             <form onSubmit={submit} noValidate>
                 {errors.dates && <p className={styles.alert} role="alert">{errors.dates}</p>}
                 <div className={styles.form}>
-                    <CommonFields draft={draft} set={set} setDraft={setDraft} errors={errors}
+                    <CommonFields draft={draft} set={set} setDraft={setDraft} errors={errors} knownTags={tagsIn(project)}
                         progressNote={isNew ? 'Worked out from the items as you add them' : `${projectProgress(project)}%, worked out from the items`} />
                     <Field label="Status">{(a) => <select {...a} value={draft.status} onChange={set('status')}>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>}</Field>
                     <Field label="Short name" hint={`Items are referred to as ${draft.key || shortName(draft.name)}-1, ${draft.key || shortName(draft.name)}-2…`}>
@@ -510,7 +530,7 @@ function ItemEditor({ item, project, isNew, onSave, onDelete, onClose }) {
                         : <>The project runs {fmtRange(project.start, project.end)}. Dates outside it widen the project.</>}
                 </p>
                 <div className={styles.form}>
-                    <CommonFields draft={draft} set={set} setDraft={setDraft} errors={errors}
+                    <CommonFields draft={draft} set={set} setDraft={setDraft} errors={errors} knownTags={tagsIn(project)}
                         onProgress={(e) => setDraft((d) => ({ ...withProgress(d, Number(e.target.value)), manualProgress: true }))}
                         progressExtra={following ? (
                             <p className={styles.fieldHint}>

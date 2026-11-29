@@ -291,6 +291,27 @@
   }
 }
 
+// Under the tags box: the tags already used, to pick from.
+.tagPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.15rem;
+
+  button {
+    min-height: 28px !important;
+    padding: 0 0.65rem !important;
+    border-radius: 999px !important;
+    font-size: 0.8rem !important;
+
+    &[aria-pressed='true'] {
+      background: var(--accent) !important;
+      border-color: var(--accent) !important;
+      color: var(--accent-text) !important;
+    }
+  }
+}
+
 .filterGroup {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1005,12 +1026,12 @@
 
 // A long name is cut short with an ellipsis; hovering shows it in full.
 .itemTitle {
-  max-width: 22rem;
+  max-width: 15rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 
-  @media (max-width: 700px) { max-width: 14rem; }
+  @media (max-width: 700px) { max-width: 11rem; }
 }
 
 .itemName {

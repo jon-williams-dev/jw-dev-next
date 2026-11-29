@@ -121,7 +121,8 @@ export default function OverlapChart({ project, active, setActive, onOpen, onCha
         w = pxPerDay * days + PAD_X * 2
         const circles = items
             .map((item) => ({ item, ...circleFor(item, project, PAD_X, pxPerDay) }))
-            .sort((a, b) => b.r - a.r || a.item.id.localeCompare(b.item.id)) // biggest first, so smaller circles sit on top
+            // Done ones at the back, then biggest first, so smaller circles sit on top.
+            .sort((a, b) => (b.item.state === 'Done') - (a.item.state === 'Done') || b.r - a.r || a.item.id.localeCompare(b.item.id))
         sliceTwins(circles, items)
         const axisY = h - AXIS_H
         const cy = axisY / 2
@@ -462,7 +463,7 @@ export default function OverlapChart({ project, active, setActive, onOpen, onCha
                                 {fitted.circles.map(({ item, cx, r, ry, slice }) => (
                                     <g
                                         key={item.id}
-                                        className={`${styles.item} ${focusId === item.id ? styles.itemActive : ''} ${drag?.id === item.id ? styles.itemDragging : ''}`}
+                                        className={`${styles.item} ${item.state === 'Done' ? styles.itemDone : ''} ${focusId === item.id ? styles.itemActive : ''} ${drag?.id === item.id ? styles.itemDragging : ''}`}
                                         tabIndex={0}
                                         role="button"
                                         aria-label={`${item.name}, ${fmtRange(item.start, item.end)}${slice ? `, same dates as ${slice.count - 1} other item${slice.count > 2 ? 's' : ''}` : ''}, ${item.state}${isOverdue(item, todayLocal()) ? ', overdue' : ''}, ${item.progress}% done`}
@@ -482,7 +483,7 @@ export default function OverlapChart({ project, active, setActive, onOpen, onCha
                                                 <circle className={styles.body} cx={cx} cy={chart.cy} r={Math.max(r, 1)} fill={`url(#${gradientId}-${item.id})`} stroke={item.colour} vectorEffect="non-scaling-stroke"
                                                     strokeDasharray={item.state === 'Cancelled' ? '6 5' : undefined} />
                                             )}
-                                            {item.progress > 0 && item.state !== 'Cancelled' && (slice ? (
+                                            {item.progress > 0 && !['Cancelled', 'Done'].includes(item.state) && (slice ? (
                                                 <path className={`${styles.ring} ${styles.ringSlice}`} d={arc(cx, chart.cy, Math.max(r, 1), slice)} stroke={item.colour} pathLength={100} vectorEffect="non-scaling-stroke"
                                                     strokeDasharray={`${item.progress} 100`} />
                                             ) : (
@@ -498,7 +499,7 @@ export default function OverlapChart({ project, active, setActive, onOpen, onCha
                             <g aria-hidden="true" pointerEvents="none">
                                 {fitted.labels.filter((l) => l.shown).map((l) => (
                                     <text key={l.id} x={l.x} y={l.y} textAnchor="middle" style={{ fill: l.colour }}
-                                        className={`${styles.label} ${focusId && focusId !== l.id ? styles.labelDim : ''}`}>{l.text}</text>
+                                        className={`${styles.label} ${l.done ? styles.labelDone : ''} ${focusId && focusId !== l.id ? styles.labelDim : ''}`}>{l.text}</text>
                                 ))}
                             </g>
 
@@ -674,7 +675,7 @@ function placeLabels(circles, cy, width, axisY, seen = [0, width]) {
             const box = { x1: x - half, x2: x + half, y1: y - 14, y2: y + 4 }
             if (!collides(box)) {
                 boxes.push(box)
-                return { id: item.id, text, x, y, colour: item.colour, shown: true }
+                return { id: item.id, text, x, y, colour: item.colour, done: item.state === 'Done', shown: true }
             }
         }
         return { id: item.id, shown: false }

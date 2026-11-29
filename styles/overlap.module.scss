@@ -14,6 +14,12 @@
   --today: #e03131;
   --focus: #2f6fed;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+  // Owners in the overview's charts, in a fixed order (checked for colour blindness, light and dark).
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-other: #98a2b3;
 
   min-height: 100vh;
   min-height: 100dvh;
@@ -87,6 +93,11 @@
   --today: #ff6b6b;
   --focus: #7aa2ff;
   --shadow: none;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-other: #687385;
   color-scheme: dark;
 }
 
@@ -678,6 +689,12 @@
 .ringSlice { transform: none; }
 
 .hasFocus .item:not(.itemActive) { opacity: 0.4; }
+
+// Done: grey (from its colour), faded and at the back, so it's still there but out of the way.
+// Pointing at it brings it back.
+.itemDone { opacity: 0.45; }
+.itemDone.itemActive { opacity: 1; }
+.labelDone { opacity: 0.6; }
 
 .itemActive .body {
   fill-opacity: 1;
@@ -1331,4 +1348,126 @@
 @media (max-width: 560px) {
   .form { grid-template-columns: minmax(0, 1fr); }
   .bar { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+}
+
+// ── overview ─────────────────────────────────────────────────────────────────
+
+// This week / This month / All time.
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+
+  button {
+    min-height: 30px !important;
+    padding: 0 0.75rem !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: none !important;
+    color: var(--muted) !important;
+    font-size: 0.85rem;
+
+    &[aria-pressed='true'] {
+      background: var(--card) !important;
+      color: var(--text) !important;
+      font-weight: 600;
+      box-shadow: var(--shadow), 0 0 0 1px var(--line);
+    }
+  }
+}
+
+.board {
+  .num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+}
+
+.doneCell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 180px;
+
+  strong { min-width: 2.5rem; font-variant-numeric: tabular-nums; }
+}
+
+.doneBar {
+  flex: 1;
+  height: 10px;
+
+  span {
+    display: block;
+    min-width: 2px;
+    height: 100%;
+    border-radius: 0 4px 4px 0; // square on the baseline, rounded at the end
+  }
+}
+
+.weekly {
+  margin: 1.25rem 0 0;
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+}
+
+.legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  color: var(--muted);
+  font-weight: 500;
+
+  > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+}
+
+.weeklyPlot {
+  position: relative;
+
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  g[tabindex]:focus { outline: none; }
+  g[tabindex]:focus-visible .weekHover { stroke: var(--focus); stroke-width: 2; }
+}
+
+.gridLine { stroke: var(--grid); stroke-width: 1; }
+.baseLine { stroke: var(--line); stroke-width: 1; }
+.weekHover { fill: var(--grid); opacity: 0.7; }
+
+.axisText {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weekTip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 150px;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  font-size: 0.82rem;
+  pointer-events: none;
+  transform: translateX(-50%);
+
+  span { display: flex; align-items: center; gap: 0.35rem; }
+  b { margin-left: auto; padding-left: 0.75rem; font-variant-numeric: tabular-nums; }
+}
+
+.boardNote {
+  margin-top: 0.75rem !important;
+  color: var(--muted);
+  font-size: 0.8rem;
 }

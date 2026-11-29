@@ -2,7 +2,7 @@
 // by the hallway screen's /stauperle13/overlap (look only: leave out the on… handlers).
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { PRIORITIES, PRIORITY_COLOURS, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, projectProgress, sequenced, shortUrl, ticket, toMs } from '../lib/overlap'
+import { PRIORITIES, PRIORITY_COLOURS, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, ownersOf, projectProgress, sequenced, shortUrl, ticket, toMs } from '../lib/overlap'
 import styles from '../styles/overlap.module.scss'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
@@ -120,8 +120,6 @@ export function Links({ urls, max = Infinity }) {
 // Within a group any chosen value will do (Elena or Jonny); across groups all must match.
 // `today` keeps the items whose dates take in today, `overdue` those past their dates and not done.
 export const NO_FILTER = { hideDone: false, today: false, overdue: false, owners: [], priorities: [], tags: [] }
-// "Elena, Jonny" (or "Elena & Jonny") is two owners.
-const ownersOf = (item) => item.owner.split(/[,&]/).map((o) => o.trim()).filter(Boolean)
 export const isFiltering = (f) => f.hideDone || f.today || f.overdue || f.owners.length > 0 || f.priorities.length > 0 || f.tags.length > 0
 export const matches = (item, f) => !(f.hideDone && item.state === 'Done')
     && (!f.today || isToday(item, todayLocal()))

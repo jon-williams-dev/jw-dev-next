@@ -1,0 +1,172 @@
+// The /jw-overlap overview, under the items: what each person has got done (this week, this month or
+// all time) and jobs done per week. People keep a fixed order, so it shows progress, not a ranking.
+
+import { useState } from 'react'
+import { addDays, fmtShort, ownerOrder, ownerStats, weekOf, weeklyDone } from '../lib/overlap'
+import styles from '../styles/overlap.module.scss'
+
+const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
+
+const PERIODS = [['week', 'This week'], ['month', 'This month'], ['all', 'All time']]
+const SERIES = 4 // owners with their own colour; the rest share "Others"
+const WEEKS = 8
+
+// Each owner keeps one colour (--series-1…4, set in the styles), by their place in ownerOrder.
+function ownerColours(project) {
+    const order = ownerOrder(project)
+    return (owner) => {
+        const i = order.indexOf(owner)
+        return i >= 0 && i < SERIES ? `var(--series-${i + 1})` : 'var(--series-other)'
+    }
+}
+
+export default function Overview({ project }) {
+    const [period, setPeriod] = useState('week')
+    const today = todayLocal()
+    const from = { week: weekOf(today), month: `${today.slice(0, 8)}01`, all: null }[period]
+    const rows = ownerStats(project, today, from)
+    if (!rows.length) return null
+    const colour = ownerColours(project)
+    const top = Math.max(...rows.map((r) => r.done), 1)
+
+    return (
+        <section className={styles.card} aria-labelledby="overview-title">
+            <div className={styles.cardHead}>
+                <h2 id="overview-title">Overview</h2>
+                <div className={styles.segmented} role="group" aria-label="Period">
+                    {PERIODS.map(([key, label]) => (
+                        <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>
+                    ))}
+                </div>
+            </div>
+
+            <div className={styles.tableScroll}>
+                <table className={`${styles.table} ${styles.board}`}>
+                    <thead>
+                        <tr>
+                            <th scope="col">Who</th>
+                            <th scope="col">Jobs done</th>
+                            <th scope="col" className={styles.num}>On time</th>
+                            <th scope="col" className={styles.num}>Overdue now</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((r) => (
+                            <tr key={r.owner}>
+                                <td className={styles.nowrap}><span className={styles.swatch} style={{ background: colour(r.owner) }} aria-hidden="true" /> {r.owner}</td>
+                                <td>
+                                    <div className={styles.doneCell}>
+                                        <span className={styles.doneBar} aria-hidden="true">
+                                            {r.done > 0 && <span style={{ width: `${(r.done / top) * 100}%`, background: colour(r.owner) }} />}
+                                        </span>
+                                        <strong>{r.done}</strong>
+                                    </div>
+                                </td>
+                                <td className={styles.num}>{r.done ? `${Math.round((r.onTime / r.done) * 100)}%` : <span className={styles.muted}>–</span>}</td>
+                                <td className={styles.num}>{r.overdue ? <span className={styles.overdueNote}>{r.overdue}</span> : <span className={styles.muted}>0</span>}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+
+            <WeeklyChart project={project} today={today} colour={colour} />
+
+            <p className={styles.boardNote}>
+                Counts the jobs marked Done; a shared job counts for each of its owners. On time means done by its end date.
+            </p>
+        </section>
+    )
+}
+
+// Jobs done per week, stacked by owner: columns grow from one baseline, a 2px gap between owners.
+function WeeklyChart({ project, today, colour }) {
+    const [hover, setHover] = useState(null) // index of the week under the pointer
+    const weeks = weeklyDone(project, today, WEEKS)
+    const owners = ownerOrder(project)
+    const shown = owners.filter((o) => weeks.some((w) => w.byOwner[o]))
+    const total = (w) => Object.values(w.byOwner).reduce((a, b) => a + b, 0)
+    const max = Math.max(...weeks.map(total), 0)
+
+    // Clean ticks: 0 and steps of 1, 2, 5, 10… to at least the tallest week.
+    const step = [1, 2, 5, 10, 20, 50, 100].find((s) => max / s <= 4) || 200
+    const ceiling = Math.max(step, Math.ceil(max / step) * step)
+    const ticks = Array.from({ length: ceiling / step + 1 }, (_, i) => i * step)
+
+    const W = 640, H = 200, left = 32, right = 8, top = 10, bottom = 26
+    const band = (W - left - right) / WEEKS
+    const barW = Math.min(24, band * 0.6)
+    const y = (v) => top + (H - top - bottom) * (1 - v / ceiling)
+
+    return (
+        <figure className={styles.weekly}>
+            <figcaption>
+                <span>Jobs done per week</span>
+                {shown.length > 0 && (
+                    <span className={styles.legend}>
+                        {shown.map((o) => <span key={o}><span className={styles.swatch} style={{ background: colour(o) }} aria-hidden="true" />{o}</span>)}
+                    </span>
+                )}
+            </figcaption>
+            {max === 0 ? (
+                <p className={styles.muted}>Nothing marked Done in the last {WEEKS} weeks yet: the first job finished starts the chart.</p>
+            ) : (
+                <div className={styles.weeklyPlot}>
+                    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Jobs done per week for the last ${WEEKS} weeks`}>
+                        {ticks.map((t) => (
+                            <g key={t}>
+                                <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} className={styles.gridLine} />
+                                <text x={left - 6} y={y(t)} dy="0.32em" textAnchor="end" className={styles.axisText}>{t}</text>
+                            </g>
+                        ))}
+                        {weeks.map((w, i) => {
+                            const x = left + band * i + (band - barW) / 2
+                            let base = 0
+                            const segments = shown.filter((o) => w.byOwner[o]).map((o) => {
+                                const s = { o, y0: y(base), y1: y(base + w.byOwner[o]) }
+                                base += w.byOwner[o]
+                                return s
+                            })
+                            const label = `Week of ${fmtShort(w.week)}: ${segments.length ? segments.map((s) => `${s.o} ${w.byOwner[s.o]}`).join(', ') : 'nothing done'}`
+                            return (
+                                <g key={w.week} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
+                                    tabIndex={0} role="img" aria-label={label}>
+                                    {/* the hit area: the whole band, taller than the marks */}
+                                    <rect x={left + band * i} y={top} width={band} height={H - top - bottom} fill="transparent" />
+                                    {hover === i && <rect x={left + band * i} y={top} width={band} height={H - top - bottom} className={styles.weekHover} />}
+                                    <clipPath id={`week-${i}`}>
+                                        <path d={roundedTop(x, y(total(w)), barW, y(0) - y(total(w)), 4)} />
+                                    </clipPath>
+                                    <g clipPath={`url(#week-${i})`}>
+                                        {segments.map((s, k) => (
+                                            <rect key={s.o} x={x} y={s.y1} width={barW} height={Math.max(s.y0 - s.y1 - (k > 0 ? 2 : 0), 0)} style={{ fill: colour(s.o) }} />
+                                        ))}
+                                    </g>
+                                    <text x={left + band * i + band / 2} y={H - 8} textAnchor="middle" className={styles.axisText}>{fmtShort(w.week)}</text>
+                                </g>
+                            )
+                        })}
+                        <line x1={left} x2={W - right} y1={y(0)} y2={y(0)} className={styles.baseLine} />
+                    </svg>
+                    {hover !== null && (
+                        <div className={styles.weekTip} style={{ left: `${((left + band * hover + band / 2) / W) * 100}%` }} role="status">
+                            <strong>Week of {fmtShort(weeks[hover].week)} – {fmtShort(addDays(weeks[hover].week, 6))}</strong>
+                            {shown.filter((o) => weeks[hover].byOwner[o]).length
+                                ? shown.filter((o) => weeks[hover].byOwner[o]).map((o) => (
+                                    <span key={o}><span className={styles.swatch} style={{ background: colour(o) }} aria-hidden="true" />{o} <b>{weeks[hover].byOwner[o]}</b></span>
+                                ))
+                                : <span className={styles.muted}>Nothing done</span>}
+                        </div>
+                    )}
+                </div>
+            )}
+        </figure>
+    )
+}
+
+// A column with its top corners rounded and its foot square on the baseline.
+function roundedTop(x, y, w, h, r) {
+    if (h <= 0) return ''
+    r = Math.min(r, h, w / 2)
+    return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`
+}

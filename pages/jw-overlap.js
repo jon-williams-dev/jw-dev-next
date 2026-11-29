@@ -8,6 +8,7 @@ import {
     lateDependencies, numbered, paced, parseTags, projectProgress, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
 } from '../lib/overlap'
 import OverlapChart from '../components/overlap_chart'
+import Overview from '../components/overlap_overview'
 import { useOverlapStore } from '../components/overlap_store'
 import { FilterBar, ItemList, NO_FILTER, ProjectSummary, byDate, isFiltering, matches } from '../components/overlap_views'
 import styles from '../styles/overlap.module.scss'
@@ -96,6 +97,9 @@ export default function OverlapPage() {
         const exists = project.items.some((i) => i.id === item.id)
         const fresh = !item.number // a new item takes the next reference number
         if (fresh) item = { ...item, number: project.nextNumber }
+        // Remember the day it was marked Done, for the overview; forget it if it's reopened.
+        if (item.state === 'Done' && !item.doneAt) item = { ...item, doneAt: today }
+        else if (item.state !== 'Done' && item.doneAt) item = { ...item, doneAt: undefined }
         const widened = widenedFor(project, item)
         const grew = widened.start !== project.start || widened.end !== project.end
         commit(withProject({ ...widened, ...(fresh ? { nextNumber: project.nextNumber + 1 } : {}), items: withItem(project, item) }),
@@ -196,6 +200,8 @@ export default function OverlapPage() {
                                 onDelete={(item) => window.confirm(`Delete “${item.name}”?`) && deleteItem(item)}
                                 onReorder={filtering ? null : reorderItems} />
                         </section>
+
+                        <Overview project={project} />
                     </>
                 )}
 

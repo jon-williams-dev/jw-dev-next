@@ -1,7 +1,7 @@
 // The /jw-overlap project summary, filters and item table: used by the page itself (editable) and
 // by the hallway screen's /stauperle13/overlap (look only: leave out the on… handlers).
 
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { PRIORITIES, PRIORITY_COLOURS, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, projectProgress, sequenced, shortUrl, ticket, toMs } from '../lib/overlap'
 import styles from '../styles/overlap.module.scss'
 
@@ -176,6 +176,52 @@ function PriorityTag({ value }) {
     )
 }
 
+// An "i" after an item's name when it has a description or notes, showing them on hover, focus or
+// tap. The card is fixed to the window, since the table's scroll box would cut it off, and closes
+// on scrolling rather than drift away from its row.
+function InfoTip({ item }) {
+    const [at, setAt] = useState(null) // where the card goes, while it's open
+    const ref = useRef(null)
+    useEffect(() => {
+        if (!at) return
+        const close = () => setAt(null)
+        window.addEventListener('scroll', close, true)
+        window.addEventListener('resize', close)
+        return () => {
+            window.removeEventListener('scroll', close, true)
+            window.removeEventListener('resize', close)
+        }
+    }, [at])
+    if (!item.description && !item.notes) return null
+
+    // Below the icon, or above it near the bottom of the window; kept clear of the sides.
+    const open = () => {
+        const r = ref.current.getBoundingClientRect()
+        const left = Math.min(Math.max(r.left + r.width / 2, 176), window.innerWidth - 176)
+        setAt(r.bottom < window.innerHeight - 240 ? { top: r.bottom + 6, left } : { bottom: window.innerHeight - r.top + 6, left })
+    }
+    const close = () => setAt(null)
+    return (
+        <>
+            {/* A tap fires the hover and focus too, so clicking only ever opens: it closes on leaving or tapping elsewhere. */}
+            <button ref={ref} type="button" className={styles.infoButton} aria-label={`About ${item.name}`} aria-expanded={!!at}
+                onMouseEnter={open} onMouseLeave={close} onFocus={open} onBlur={close} onClick={open}>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                    <circle cx="8" cy="4.8" r="1" fill="currentColor" />
+                    <path d="M8 7.3v4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+            </button>
+            {at && (
+                <div className={styles.infoTip} role="tooltip" style={at}>
+                    {item.description && <p><strong>Description</strong>{item.description}</p>}
+                    {item.notes && <p><strong>Notes</strong>{item.notes}</p>}
+                </div>
+            )}
+        </>
+    )
+}
+
 // A red warning triangle, for an item past its end date and not done.
 function WarningIcon({ label }) {
     return (
@@ -274,12 +320,15 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                                 </button>}
                             </td>
                             <td>
-                                <button type="button" className={styles.itemName} onClick={() => (onOpen ? onOpen(item) : setActive(item.id))}
-                                    onFocus={() => setActive(item.id)} onBlur={() => setActive((a) => (a === item.id ? null : a))}>
-                                    <span className={styles.swatch} style={{ background: item.colour }} aria-hidden="true" />
-                                    {isOverdue(item, today) && <WarningIcon label={overdueBy(item, today)} />}
-                                    <span className={styles.nameStack}><span className={styles.ticket}>{ticket(project, item)}</span><span className={styles.itemTitle} title={item.name}>{item.name}</span></span>
-                                </button>
+                                <div className={styles.nameRow}>
+                                    <button type="button" className={styles.itemName} onClick={() => (onOpen ? onOpen(item) : setActive(item.id))}
+                                        onFocus={() => setActive(item.id)} onBlur={() => setActive((a) => (a === item.id ? null : a))}>
+                                        <span className={styles.swatch} style={{ background: item.colour }} aria-hidden="true" />
+                                        {isOverdue(item, today) && <WarningIcon label={overdueBy(item, today)} />}
+                                        <span className={styles.nameStack}><span className={styles.ticket}>{ticket(project, item)}</span><span className={styles.itemTitle} title={item.name}>{item.name}</span></span>
+                                    </button>
+                                    <InfoTip item={item} />
+                                </div>
                                 {item.tags.length > 0 && <Tags tags={item.tags} className={styles.rowTags} />}
                                 <Links urls={item.links} max={2} />
                             </td>

@@ -1016,6 +1016,59 @@
   white-space: nowrap;
 }
 
+// The name, and the info icon after it when there's a description or notes.
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 11rem;
+
+  .itemName { min-width: 0; } // so the icon sits right after a short name
+}
+
+.infoButton {
+  flex: none;
+  width: 24px;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  color: var(--muted);
+
+  &:hover,
+  &[aria-expanded='true'] { color: var(--accent); }
+}
+
+.infoTip {
+  position: fixed;
+  z-index: 50;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transform: translateX(-50%);
+
+  p { margin: 0; }
+  p + p { margin-top: 0.55rem; }
+
+  strong {
+    display: block;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
 // In the item list, the reference sits above the name.
 .nameStack {
   display: flex;

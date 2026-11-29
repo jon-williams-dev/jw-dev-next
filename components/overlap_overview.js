@@ -45,6 +45,8 @@ export default function Overview({ project }) {
                     <thead>
                         <tr>
                             <th scope="col">Who</th>
+                            <th scope="col" className={styles.num}>Assigned</th>
+                            <th scope="col" className={styles.num}>Open</th>
                             <th scope="col">Jobs done</th>
                             <th scope="col" className={styles.num}>On time</th>
                             <th scope="col" className={styles.num}>Overdue now</th>
@@ -54,6 +56,8 @@ export default function Overview({ project }) {
                         {rows.map((r) => (
                             <tr key={r.owner}>
                                 <td className={styles.nowrap}><span className={styles.swatch} style={{ background: colour(r.owner) }} aria-hidden="true" /> {r.owner}</td>
+                                <td className={styles.num}>{r.assigned}</td>
+                                <td className={styles.num}>{r.open}</td>
                                 <td>
                                     <div className={styles.doneCell}>
                                         <span className={styles.doneBar} aria-hidden="true">
@@ -73,7 +77,8 @@ export default function Overview({ project }) {
             <WeeklyChart project={project} today={today} colour={colour} />
 
             <p className={styles.boardNote}>
-                Counts the jobs marked Done; a shared job counts for each of its owners. On time means done by its end date.
+                Assigned and Open are everyone’s jobs right now (cancelled ones aside); Jobs done and On time are for the period chosen above.
+                {' '}A shared job counts for each of its owners, and on time means done by its end date.
             </p>
         </section>
     )

@@ -367,7 +367,7 @@ function Modal({ title, onClose, children }) {
 
 // The form's copy of a project or item: tags as text, the rest as stored.
 const toDraft = (v) => ({ ...v, tagsText: v.tags.join(', '), links: v.links || [] })
-const fromDraft = ({ tagsText, ...v }) => ({ ...v, name: v.name.trim(), tags: parseTags(tagsText), progress: Number(v.progress), links: v.links.map(fullUrl).filter(Boolean) })
+const fromDraft = ({ tagsText, ...v }) => ({ ...v, name: v.name.trim(), owner: parseTags(v.owner.replace(/&/g, ',')).join(', '), tags: parseTags(tagsText), progress: Number(v.progress), links: v.links.map(fullUrl).filter(Boolean) })
 
 function useDraft(initial) {
     const [draft, setDraft] = useState(() => toDraft(initial))
@@ -398,7 +398,7 @@ function CommonFields({ draft, set, setDraft, errors, progressNote, onProgress, 
             <Field label="Name *" error={errors.name} wide>{(a) => <input {...a} value={draft.name} onChange={set('name')} autoFocus />}</Field>
             <Field label="Start date *" error={errors.start}>{(a) => <input {...a} type="date" value={draft.start} onChange={set('start')} />}</Field>
             <Field label="End date *" error={errors.end}>{(a) => <input {...a} type="date" value={draft.end} onChange={set('end')} />}</Field>
-            <Field label="Owner">{(a) => <input {...a} value={draft.owner} onChange={set('owner')} />}</Field>
+            <Field label="Owner" hint="Separate several with commas">{(a) => <input {...a} value={draft.owner} onChange={set('owner')} placeholder="e.g. Elena, Jonny" />}</Field>
             <Field label="Priority">{(a) => <select {...a} value={draft.priority} onChange={set('priority')}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>}</Field>
             {progressNote ? (
                 <div className={styles.field}>

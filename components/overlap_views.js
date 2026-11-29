@@ -75,8 +75,8 @@ function Progress({ value, label, colour }) {
     )
 }
 
-function Tags({ tags }) {
-    return <ul className={styles.tags}>{tags.map((t) => <li key={t}>{t}</li>)}</ul>
+function Tags({ tags, className = '' }) {
+    return <ul className={`${styles.tags} ${className}`}>{tags.map((t) => <li key={t}>{t}</li>)}</ul>
 }
 
 // Notes with any http(s) links made clickable (and shortened).
@@ -174,6 +174,18 @@ function PriorityTag({ value }) {
     )
 }
 
+// A red warning triangle, for an item past its end date and not done.
+function WarningIcon({ label }) {
+    return (
+        <svg className={styles.warning} width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={label}>
+            <title>{label}</title>
+            <path d="M8 1.5 15 14H1z" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M8 6v3.5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="8" cy="11.8" r="0.9" fill="#fff" />
+        </svg>
+    )
+}
+
 // Whether the item is going on today.
 const isToday = (item, today) => toMs(item.start) <= toMs(today) && toMs(today) <= toMs(item.end)
 
@@ -237,11 +249,9 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                     <tr>
                         <th scope="col"><span className={styles.srOnly}>Order</span></th>
                         <th scope="col">Item</th>
-                        <th scope="col">Dates</th>
-                        <th scope="col">Owner</th>
+                        <th scope="col">Dates & owner</th>
                         <th scope="col">State</th>
-                        <th scope="col">Priority</th>
-                        <th scope="col">Progress</th>
+                        <th scope="col">Priority & progress</th>
                         {onOpen && <th scope="col"><span className={styles.srOnly}>Actions</span></th>}
                     </tr>
                 </thead>
@@ -265,8 +275,10 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                                 <button type="button" className={styles.itemName} onClick={() => (onOpen ? onOpen(item) : setActive(item.id))}
                                     onFocus={() => setActive(item.id)} onBlur={() => setActive((a) => (a === item.id ? null : a))}>
                                     <span className={styles.swatch} style={{ background: item.colour }} aria-hidden="true" />
-                                    <span><span className={styles.ticket}>{ticket(project, item)}</span> {item.name}</span>
+                                    {isOverdue(item, today) && <WarningIcon label={overdueBy(item, today)} />}
+                                    <span className={styles.nameStack}><span className={styles.ticket}>{ticket(project, item)}</span><span className={styles.itemTitle} title={item.name}>{item.name}</span></span>
                                 </button>
+                                {item.tags.length > 0 && <Tags tags={item.tags} className={styles.rowTags} />}
                                 <Links urls={item.links} max={2} />
                             </td>
                             <td className={styles.nowrap}>
@@ -278,14 +290,30 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                                         Day {Math.min(daysBetween(item.start, today) + 1, daysBetween(item.start, item.end))} of {daysBetween(item.start, item.end)}
                                     </span>
                                 ) : <span className={styles.cellNote}>{fmtDuration(item.start, item.end)}</span>}
+                                {item.owner && (
+                                    <span className={styles.cellOwners}>
+                                        {ownersOf(item).map((o) => (
+                                            <span key={o} className={styles.cellOwner}>
+                                                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                                                    <circle cx="8" cy="5" r="3" fill="currentColor" />
+                                                    <path d="M2 15c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5z" fill="currentColor" />
+                                                </svg>
+                                                {o}
+                                            </span>
+                                        ))}
+                                    </span>
+                                )}
                             </td>
-                            <td>{item.owner || <span className={styles.muted}>–</span>}</td>
                             <td>
-                                <span className={styles.badge} data-tone={item.state}>{item.state}</span>
-                                {isOverdue(item, today) && <span className={styles.badge} data-tone="Overdue">Overdue</span>}
+                                <span className={styles.badges}>
+                                    <span className={styles.badge} data-tone={item.state}>{item.state}</span>
+                                    {isOverdue(item, today) && <span className={styles.badge} data-tone="Overdue">Overdue</span>}
+                                </span>
                             </td>
-                            <td><PriorityTag value={item.priority} /></td>
-                            <td className={styles.progressCell}><Progress value={item.progress} label={`${item.name} progress`} colour={item.colour} /></td>
+                            <td className={styles.progressCell}>
+                                <PriorityTag value={item.priority} />
+                                <Progress value={item.progress} label={`${item.name} progress`} colour={item.colour} />
+                            </td>
                             {onOpen && (
                                 <td className={styles.rowActions}>
                                     <button type="button" onClick={() => onOpen(item)} aria-label={`Edit ${item.name}`}>Edit</button>

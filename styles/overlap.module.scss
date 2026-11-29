@@ -507,6 +507,13 @@
   }
 }
 
+// An item's tags, under its name in the list.
+.rowTags {
+  margin-top: 0.3rem;
+
+  li { padding: 0 0.5rem; font-size: 0.75rem; }
+}
+
 .badge {
   display: inline-block;
   padding: 0.1rem 0.6rem;
@@ -524,10 +531,36 @@
   &[data-tone='On hold'],
   &[data-tone='Blocked'] { background: #fff3bf; color: #a35f00; }
   &[data-tone='Cancelled'] { background: #f1f3f5; color: #868e96; text-decoration: line-through; }
-  &[data-tone='Overdue'] { margin-left: 0.3rem; background: #ffe3e3; color: #c92a2a; }
+  &[data-tone='Overdue'] { background: #ffe3e3; color: #c92a2a; }
+}
+
+// An item's state, with Overdue under it when it's past its dates.
+.badges {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
 }
 
 // A second, quieter line in a table cell.
+// The owners, under an item's dates: each with a person icon.
+.cellOwners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.cellOwner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+
+  svg { flex: none; color: var(--muted); }
+}
+
 .cellNote {
   display: block;
   color: var(--muted);
@@ -834,7 +867,7 @@
 
   th,
   td {
-    padding: 0.55rem 0.6rem !important;
+    padding: 0.8rem 0.9rem !important;
     border: 0 !important;
     border-bottom: 1px solid var(--line) !important;
     color: inherit !important;
@@ -892,6 +925,11 @@
   box-shadow: inset 3px 0 0 var(--danger);
 }
 
+.warning {
+  flex: none;
+  color: var(--danger);
+}
+
 .overdueNote,
 .tooltipOverdue {
   color: var(--danger) !important;
@@ -937,8 +975,13 @@
   .grip { cursor: grabbing !important; }
 }
 
+// Priority above the progress bar, in one column.
+.progressCell {
+  .prio { margin-bottom: 0.3rem; }
+}
+
 .progressCell .progress {
-  min-width: 120px;
+  min-width: 140px;
   font-size: 0.85rem;
   font-weight: 500;
 }
@@ -950,6 +993,24 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+// In the item list, the reference sits above the name.
+.nameStack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+// A long name is cut short with an ellipsis; hovering shows it in full.
+.itemTitle {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (max-width: 700px) { max-width: 14rem; }
 }
 
 .itemName {

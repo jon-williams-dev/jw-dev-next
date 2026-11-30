@@ -4,13 +4,13 @@ import { Inter } from 'next/font/google'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
     EFFORTS, EFFORT_HINTS, ITEM_STATES, PRIORITIES, PROJECT_STATUSES,
-    blankItem, blankProject, cleanKey, coloured, dailyUpdate, fmtRange, followsDates, fullUrl, isDate,
+    blankItem, blankProject, cleanKey, coloured, dailyUpdate, findTicket, fmtRange, followsDates, fullUrl, isDate, itemMessage,
     lateDependencies, numbered, paced, parseTags, projectProgress, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
 } from '../lib/overlap'
 import OverlapChart from '../components/overlap_chart'
 import Overview from '../components/overlap_overview'
 import { useOverlapStore } from '../components/overlap_store'
-import { FilterBar, ItemList, NO_FILTER, ProjectSummary, byDate, isFiltering, matches } from '../components/overlap_views'
+import { FilterBar, ItemDetails, ItemList, NO_FILTER, ProjectSummary, byDate, isFiltering, matches } from '../components/overlap_views'
 import styles from '../styles/overlap.module.scss'
 
 const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600', '700'] })
@@ -19,6 +19,9 @@ const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
 const UNDO_LIMIT = 50
 const TOAST_MS = 6000
 
+// An item's own address: /jw-overlap?item=STA-12.
+const itemUrl = (ref) => `${window.location.origin}/jw-overlap?item=${encodeURIComponent(ref)}`
+
 // JW Overlap Chart: plan a project as overlapping circles, one per item, on a single date line.
 export default function OverlapPage() {
     const { state, setState, sync, stored, signIn, retry } = useOverlapStore() // { projects, currentId }
@@ -26,6 +29,7 @@ export default function OverlapPage() {
     const [editingProject, setEditingProject] = useState(null) // a draft project, new or existing
     const [editingItem, setEditingItem] = useState(null) // a draft item
     const [sharing, setSharing] = useState(false) // the daily update dialog
+    const [viewing, setViewing] = useState(null) // id of the item open in its own view
     const [active, setActive] = useState(null) // item highlighted in both the chart and the list
     const [filter, setFilter] = useState(NO_FILTER) // which items the chart and the list show
     const [toast, setToast] = useState(null) // { message, at }
@@ -39,6 +43,7 @@ export default function OverlapPage() {
     const project = useMemo(() => coloured(paced(numbered(current), today)), [current, today])
     useEffect(() => setFilter(NO_FILTER), [project?.id])
     const filtering = isFiltering(filter)
+    const viewed = viewing && project?.items.find((i) => i.id === viewing)
     const shown = project && filtering ? { ...project, items: project.items.filter((i) => matches(i, filter)) } : project
 
     // Every change goes through here, so it can be undone.
@@ -53,6 +58,46 @@ export default function OverlapPage() {
         if (!previous) return
         setState(previous)
         setToast({ message: 'Undone', at: Date.now() })
+    }
+
+    // A link to an item (?item=STA-12) opens its view, in whichever project it's in, once the
+    // projects are in: waiting for the server's copy if this browser's doesn't have it.
+    const linked = useRef(typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('item'))
+    useEffect(() => {
+        if (!state || !linked.current) return
+        const found = findTicket(state.projects, linked.current)
+        if (!found && sync.status === 'loading') return
+        if (found) {
+            if (found.project.id !== current?.id) switchProject(found.project.id)
+            setViewing(found.item.id)
+        } else {
+            setToast({ message: `There’s no item ${linked.current.toUpperCase()}`, at: Date.now(), plain: true })
+            const url = new URL(window.location.href)
+            url.searchParams.delete('item')
+            window.history.replaceState(window.history.state, '', url)
+        }
+        linked.current = null
+    }, [state, sync.status]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // The address bar follows the open item, so it can be copied from there too.
+    const viewedRef = viewed ? ticket(project, viewed) : null
+    useEffect(() => {
+        if (linked.current) return // still opening a link
+        const url = new URL(window.location.href)
+        if ((url.searchParams.get('item') || null) === viewedRef) return
+        if (viewedRef) url.searchParams.set('item', viewedRef)
+        else url.searchParams.delete('item')
+        window.history.replaceState(window.history.state, '', url)
+    }, [viewedRef])
+
+    // Share sheet on phones; elsewhere the message, with its link, is copied.
+    const shareItem = async (item) => {
+        const text = itemMessage(project, item, today, itemUrl(ticket(project, item)))
+        if (typeof navigator.share === 'function') return navigator.share({ text }).catch(() => { /* closed the share sheet */ })
+        try {
+            await navigator.clipboard.writeText(text)
+            setToast({ message: `Copied a link to ${ticket(project, item)}`, at: Date.now(), plain: true })
+        } catch { window.prompt('Copy the link:', text) }
     }
 
     useEffect(() => {
@@ -196,7 +241,7 @@ export default function OverlapPage() {
                                 {project.manualOrder && <button type="button" onClick={sortByDate}>Sort by date</button>}
                             </div>
                             {/* Reordering needs every row in view, so it's off while filtering. */}
-                            <ItemList project={shown} active={active} setActive={setActive} onOpen={setEditingItem}
+                            <ItemList project={shown} active={active} setActive={setActive} onView={(item) => setViewing(item.id)} onOpen={setEditingItem} onShare={shareItem}
                                 onDelete={(item) => window.confirm(`Delete “${item.name}”?`) && deleteItem(item)}
                                 onReorder={filtering ? null : reorderItems} />
                         </section>
@@ -222,7 +267,7 @@ export default function OverlapPage() {
             {toast && (
                 <div className={styles.toast} role="status" key={toast.at}>
                     <span>{toast.message}</span>
-                    {history.current.length > 0 && <button type="button" onClick={undo}>Undo</button>}
+                    {!toast.plain && history.current.length > 0 && <button type="button" onClick={undo}>Undo</button>}
                     <button type="button" className={styles.toastClose} onClick={() => setToast(null)} aria-label="Dismiss">×</button>
                 </div>
             )}
@@ -230,6 +275,11 @@ export default function OverlapPage() {
             {askingKey && <KeyDialog rejected={sync.status === 'badkey'} onSubmit={(key) => { signIn(key); setAskingKey(false) }} onClose={() => setAskingKey(false)} />}
 
             {sharing && project && <DailyUpdateDialog project={project} onClose={() => setSharing(false)} />}
+
+            {viewed && (
+                <ItemDialog project={project} item={viewed} onClose={() => setViewing(null)}
+                    onEdit={() => { setViewing(null); setEditingItem(viewed) }} />
+            )}
 
             {editingProject && (
                 <ProjectEditor
@@ -295,6 +345,39 @@ function KeyDialog({ rejected, onSubmit, onClose }) {
                     <button type="submit" className={styles.primary}>Connect</button>
                 </div>
             </form>
+        </Modal>
+    )
+}
+
+// ── one item ─────────────────────────────────────────────────────────────────
+
+// An item's own view, with its link to send: WhatsApp, the share sheet, or copied.
+function ItemDialog({ project, item, onClose, onEdit }) {
+    const ref = ticket(project, item)
+    const url = itemUrl(ref)
+    const text = itemMessage(project, item, todayLocal(), url)
+    const [copied, setCopied] = useState(false)
+    const canShare = typeof navigator.share === 'function'
+    useEffect(() => setCopied(false), [item.id])
+
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(url)
+            setCopied(true)
+        } catch { window.prompt('Copy the link:', url) }
+    }
+    const share = () => navigator.share({ text }).catch(() => { /* closed the share sheet */ })
+
+    return (
+        <Modal title={ref || 'Item'} onClose={onClose}>
+            <ItemDetails project={project} item={item} />
+            <div className={styles.dialogActions}>
+                <button type="button" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
+                {canShare && <button type="button" onClick={share}>Share…</button>}
+                <a className={styles.button} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                <span className={styles.spacer} />
+                <button type="button" className={styles.primary} onClick={onEdit}>Edit</button>
+            </div>
         </Modal>
     )
 }

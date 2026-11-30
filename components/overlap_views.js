@@ -254,9 +254,10 @@ const isToday = (item, today) => toMs(item.start) <= toMs(today) && toMs(today) 
 export const byDate = (items) => [...items].sort((a, b) => toMs(a.start) - toMs(b.start) || toMs(a.end) - toMs(b.end) || a.name.localeCompare(b.name))
 
 // Rows can be dragged by their grip (or moved with ↑ ↓ on it) to change the running order: the item
-// keeps its length and is rescheduled to start as the item above it ends. Without onOpen, onDelete
-// and onReorder (the hallway screen) it's look only: tapping a row highlights its circle.
-export function ItemList({ project, active, setActive, onOpen, onDelete, onReorder }) {
+// keeps its length and is rescheduled to start as the item above it ends. A name opens the item's
+// view (onView), or else its editor (onOpen). Without the on… handlers (the hallway screen) it's look
+// only: tapping a row highlights its circle.
+export function ItemList({ project, active, setActive, onView, onOpen, onShare, onDelete, onReorder }) {
     const [drag, setDrag] = useState(null) // { id, y0, dy, mids: [row midpoints of the other items], gap }
     const rows = useRef({})
     // In date order, or in the order rows were dragged into.
@@ -335,7 +336,7 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                             </td>
                             <td>
                                 <div className={styles.nameRow}>
-                                    <button type="button" className={styles.itemName} onClick={() => (onOpen ? onOpen(item) : setActive(item.id))}
+                                    <button type="button" className={styles.itemName} onClick={() => (onView || onOpen || ((i) => setActive(i.id)))(item)}
                                         onFocus={() => setActive(item.id)} onBlur={() => setActive((a) => (a === item.id ? null : a))}>
                                         <span className={styles.swatch} style={{ background: item.colour }} aria-hidden="true" />
                                         {isOverdue(item, today) && <WarningIcon label={overdueBy(item, today)} />}
@@ -384,6 +385,7 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                             </td>
                             {onOpen && (
                                 <td className={styles.rowActions}>
+                                    {onShare && <button type="button" onClick={() => onShare(item)} aria-label={`Share ${item.name}`}>Share</button>}
                                     <button type="button" onClick={() => onOpen(item)} aria-label={`Edit ${item.name}`}>Edit</button>
                                     <button type="button" className={styles.danger} onClick={() => onDelete(item)} aria-label={`Delete ${item.name}`}>Delete</button>
                                 </td>
@@ -392,6 +394,44 @@ export function ItemList({ project, active, setActive, onOpen, onDelete, onReord
                     ))}
                 </tbody>
             </table>
+        </div>
+    )
+}
+
+// ── one item ─────────────────────────────────────────────────────────────────
+
+// Everything about one item, for its own view (/jw-overlap?item=STA-12).
+export function ItemDetails({ project, item }) {
+    const today = todayLocal()
+    const after = item.dependsOn.map((id) => project.items.find((i) => i.id === id)).filter(Boolean)
+    const when = isOverdue(item, today) ? <span className={styles.overdueNote}>{overdueBy(item, today)}</span>
+        : isToday(item, today) ? <span className={styles.todayNote}>Day {Math.min(daysBetween(item.start, today) + 1, daysBetween(item.start, item.end))} of {daysBetween(item.start, item.end)}</span>
+            : fmtDuration(item.start, item.end)
+    return (
+        <div className={styles.itemView} style={{ '--item': item.colour }}>
+            <div className={styles.itemViewHead}>
+                <span className={styles.swatch} style={{ background: item.colour }} aria-hidden="true" />
+                {isOverdue(item, today) && <WarningIcon label={overdueBy(item, today)} />}
+                <h3>{item.name}</h3>
+            </div>
+            <span className={styles.badges}>
+                <span className={styles.badge} data-tone={item.state}>{item.state}</span>
+                {isOverdue(item, today) && <span className={styles.badge} data-tone="Overdue">Overdue</span>}
+            </span>
+            <dl className={styles.itemFacts}>
+                <div><dt>Dates</dt><dd>{fmtRange(item.start, item.end)}<small>{when}</small></dd></div>
+                <div><dt>Owner{ownersOf(item).length === 1 ? '' : 's'}</dt><dd>{item.owner || <span className={styles.muted}>Nobody yet</span>}</dd></div>
+                <div><dt>Priority</dt><dd><PriorityTag value={item.priority} /></dd></div>
+                <div><dt>Effort</dt><dd>{item.effort ? <EffortTag value={item.effort} /> : <span className={styles.muted}>Not rated</span>}</dd></div>
+                <div className={styles.itemFactWide}><dt>Progress</dt><dd><Progress value={item.progress} label={`${item.name} progress`} colour={item.colour} /></dd></div>
+                {after.length > 0 && (
+                    <div className={styles.itemFactWide}><dt>After</dt><dd>{after.map((i) => `${ticket(project, i)} ${i.name}`.trim()).join(', ')}</dd></div>
+                )}
+            </dl>
+            {item.tags.length > 0 && <Tags tags={item.tags} />}
+            {item.description && <section><h4>Description</h4><p>{item.description}</p></section>}
+            {item.notes && <section><h4>Notes</h4><p className={styles.notes}><Linkify text={item.notes} /></p></section>}
+            <Links urls={item.links} />
         </div>
     )
 }

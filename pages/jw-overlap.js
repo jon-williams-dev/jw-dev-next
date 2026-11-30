@@ -4,8 +4,8 @@ import { Inter } from 'next/font/google'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
     EFFORTS, EFFORT_HINTS, ITEM_STATES, PRIORITIES, PROJECT_STATUSES,
-    blankItem, blankProject, cleanKey, coloured, dailyUpdate, findTicket, fmtRange, followsDates, fullUrl, isDate, itemMessage,
-    lateDependencies, numbered, paced, parseTags, projectProgress, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
+    backupOf, blankItem, blankProject, cleanKey, coloured, dailyUpdate, findTicket, fmtRange, followsDates, fullUrl, isDate, itemMessage,
+    lateDependencies, numbered, paced, parseTags, projectProgress, readBackup, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
 } from '../lib/overlap'
 import OverlapChart from '../components/overlap_chart'
 import Overview from '../components/overlap_overview'
@@ -178,6 +178,33 @@ export default function OverlapPage() {
         commit({ projects: [...state.projects.filter((p) => p.id !== sample.id), sample], currentId: sample.id }, 'Restored the sample project')
     }
 
+    // A backup is every project in one file, downloaded.
+    const downloadBackup = () => {
+        const url = URL.createObjectURL(new Blob([backupOf(state.projects)], { type: 'application/json' }))
+        const a = Object.assign(document.createElement('a'), { href: url, download: `jw-overlap-backup-${today}.json` })
+        a.click()
+        URL.revokeObjectURL(url)
+    }
+
+    // Restoring replaces every project with the backup's, after asking; Undo puts them back.
+    const restoreBackup = async (file) => {
+        if (!file) return
+        let backup
+        try { backup = readBackup(await file.text()) } catch (e) {
+            setToast({ message: e.message, at: Date.now(), plain: true })
+            return
+        }
+        const n = backup.projects.length, items = backup.projects.reduce((sum, p) => sum + p.items.length, 0)
+        const when = backup.exported ? `, saved ${new Date(backup.exported).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''
+        const plural = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`
+        if (!window.confirm(`Replace all your projects with the backup's ${plural(n, 'project')} and ${plural(items, 'item')}${when}?\n\nThis changes them for everyone. You can undo it straight afterwards.`)) return
+        const keep = backup.projects.some((p) => p.id === state.currentId)
+        commit({ projects: backup.projects, currentId: keep ? state.currentId : backup.projects[0]?.id ?? null }, `Restored ${plural(n, 'project')} from the backup`)
+        setActive(null)
+        setViewing(null)
+    }
+    const backupInput = useRef(null)
+
     const switchProject = (id) => {
         setState((s) => ({ ...s, currentId: id }))
         setActive(null)
@@ -259,6 +286,15 @@ export default function OverlapPage() {
                     ) : (
                         <>
                             Saved to the server, so every browser sees the same projects, with a copy here for when you’re offline.
+                        </>
+                    )}
+                    {state && (
+                        <>
+                            {' · '}
+                            {state.projects.length > 0 && <><button type="button" className={styles.link} onClick={downloadBackup}>Download a backup</button>{' · '}</>}
+                            <button type="button" className={styles.link} onClick={() => backupInput.current.click()}>Restore from a backup</button>
+                            <input ref={backupInput} type="file" accept="application/json,.json" hidden
+                                onChange={(e) => { restoreBackup(e.target.files[0]); e.target.value = '' }} />
                         </>
                     )}
                 </footer>

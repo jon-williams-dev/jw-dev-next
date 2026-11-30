@@ -1,9 +1,9 @@
 // The /jw-overlap overview, under the items: what each person has on (jobs, and their workload by
-// effort), what they've got done (this week, this month or all time) and jobs done per week. People
-// keep a fixed order, so it shows progress, not a ranking.
+// effort, done and to go), what they've got done (this week, this month or all time) and what got
+// done each week, in jobs or workload. People keep a fixed order, so it shows progress, not a ranking.
 
 import { useState } from 'react'
-import { EFFORT_WEIGHTS, addDays, fmtShort, ownerOrder, ownerStats, weekOf, weeklyDone } from '../lib/overlap'
+import { EFFORT_WEIGHTS, addDays, effortWeight, fmtShort, ownerOrder, ownerStats, weekOf, weeklyDone } from '../lib/overlap'
 import styles from '../styles/overlap.module.scss'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
@@ -11,6 +11,7 @@ const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
 const PERIODS = [['week', 'This week'], ['month', 'This month'], ['all', 'All time']]
 const SERIES = 4 // owners with their own colour; the rest share "Others"
 const WEEKS = 8
+const MEASURES = [['workload', 'Workload'], ['jobs', 'Jobs']]
 
 // Each owner keeps one colour (--series-1…4, set in the styles), by their place in ownerOrder.
 function ownerColours(project) {
@@ -29,7 +30,7 @@ export default function Overview({ project }) {
     if (!rows.length) return null
     const colour = ownerColours(project)
     const top = Math.max(...rows.map((r) => r.done), 1)
-    const heaviest = Math.max(...rows.map((r) => r.workload), 1)
+    const heaviest = Math.max(...rows.map((r) => r.workload + r.workloadDoneAll), 1)
     const unrated = project.items.filter((i) => !EFFORT_WEIGHTS[i.effort] && !['Done', 'Cancelled'].includes(i.state)).length
 
     return (
@@ -50,7 +51,7 @@ export default function Overview({ project }) {
                             <th scope="col">Who</th>
                             <th scope="col" className={styles.num}>Assigned</th>
                             <th scope="col" className={styles.num}>Open</th>
-                            <th scope="col">Open workload</th>
+                            <th scope="col">Workload <span className={styles.thNote}>done · to go</span></th>
                             <th scope="col">Jobs done</th>
                             <th scope="col" className={styles.num}>On time</th>
                             <th scope="col" className={styles.num}>Overdue now</th>
@@ -63,8 +64,10 @@ export default function Overview({ project }) {
                                 <td className={styles.num}>{r.assigned}</td>
                                 <td className={styles.num}>{r.open}</td>
                                 <td>
-                                    <Bar value={r.workload} max={heaviest} colour={colour(r.owner)} />
-                                    {r.unrated > 0 && <span className={styles.cellNote}>{r.unrated} not rated yet</span>}
+                                    <WorkBar done={r.workloadDoneAll} open={r.workload} max={heaviest} colour={colour(r.owner)} />
+                                    <span className={styles.cellNote}>
+                                        {r.workloadDoneAll} done · {r.workload} to go{r.unrated > 0 && ` · ${r.unrated} not rated yet`}
+                                    </span>
                                 </td>
                                 <td>
                                     <Bar value={r.done} max={top} colour={colour(r.owner)} />
@@ -82,8 +85,8 @@ export default function Overview({ project }) {
 
             <p className={styles.boardNote}>
                 Workload adds up each job’s effort: {Object.entries(EFFORT_WEIGHTS).map(([e, n]) => `${e} ${n}`).join(' · ')}.
-                {' '}{unrated > 0 ? `${unrated} open job${unrated === 1 ? ' isn’t' : 's aren’t'} rated yet and count as Moderate until they are.` : 'Every open job is rated.'}
-                {' '}Assigned, Open and workload are everyone’s jobs right now (cancelled ones aside); Jobs done and On time are for the period chosen above.
+                {' '}{unrated > 0 ? `${unrated} open job${unrated === 1 ? ' isn’t rated yet and counts as Moderate until it is.' : 's aren’t rated yet and count as Moderate until they are.'}` : 'Every open job is rated.'}
+                {' '}Assigned, Open and Workload cover everyone’s jobs so far (cancelled ones aside), so a finished job keeps its effort; Jobs done and On time are for the period chosen above.
                 {' '}A shared job counts in full for each of its owners, and on time means done by its end date.
             </p>
         </section>
@@ -102,10 +105,26 @@ function Bar({ value, max, colour }) {
     )
 }
 
-// Jobs done per week, stacked by owner: columns grow from one baseline, a 2px gap between owners.
+// A bar from the left: the workload done in the owner's colour, then what's still to go, fainter.
+function WorkBar({ done, open, max, colour }) {
+    return (
+        <div className={styles.barCell}>
+            <span className={`${styles.barTrack} ${styles.barSplit}`} aria-hidden="true">
+                {done > 0 && <span style={{ width: `${(done / max) * 100}%`, background: colour }} />}
+                {open > 0 && <span className={styles.barToGo} style={{ width: `${(open / max) * 100}%`, background: colour }} />}
+            </span>
+            <strong>{done + open}</strong>
+        </div>
+    )
+}
+
+// What got done per week, in jobs or workload, stacked by owner: columns grow from one baseline,
+// a 2px gap between owners.
 function WeeklyChart({ project, today, colour }) {
     const [hover, setHover] = useState(null) // index of the week under the pointer
-    const weeks = weeklyDone(project, today, WEEKS)
+    const [measure, setMeasure] = useState('workload')
+    const noun = measure === 'jobs' ? 'Jobs done' : 'Workload done'
+    const weeks = weeklyDone(project, today, WEEKS, measure === 'jobs' ? undefined : effortWeight)
     const owners = ownerOrder(project)
     const shown = owners.filter((o) => weeks.some((w) => w.byOwner[o]))
     const total = (w) => Object.values(w.byOwner).reduce((a, b) => a + b, 0)
@@ -124,7 +143,14 @@ function WeeklyChart({ project, today, colour }) {
     return (
         <figure className={styles.weekly}>
             <figcaption>
-                <span>Jobs done per week</span>
+                <span className={styles.weeklyTitle}>
+                    {noun} per week
+                    <span className={styles.segmented} role="group" aria-label="Measure">
+                        {MEASURES.map(([key, label]) => (
+                            <button key={key} type="button" aria-pressed={measure === key} onClick={() => setMeasure(key)}>{label}</button>
+                        ))}
+                    </span>
+                </span>
                 {shown.length > 0 && (
                     <span className={styles.legend}>
                         {shown.map((o) => <span key={o}><span className={styles.swatch} style={{ background: colour(o) }} aria-hidden="true" />{o}</span>)}
@@ -135,7 +161,7 @@ function WeeklyChart({ project, today, colour }) {
                 <p className={styles.muted}>Nothing marked Done in the last {WEEKS} weeks yet: the first job finished starts the chart.</p>
             ) : (
                 <div className={styles.weeklyPlot}>
-                    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Jobs done per week for the last ${WEEKS} weeks`}>
+                    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${noun} per week for the last ${WEEKS} weeks`}>
                         {ticks.map((t) => (
                             <g key={t}>
                                 <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} className={styles.gridLine} />

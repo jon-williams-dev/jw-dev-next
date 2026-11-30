@@ -216,7 +216,6 @@ export default function OverlapPage() {
                             Saved to the server, so every browser sees the same projects, with a copy here for when you’re offline.
                         </>
                     )}
-                    {state && <> · <button type="button" className={styles.link} onClick={restoreSample}>Restore the sample project</button></>}
                 </footer>
             </main>
 

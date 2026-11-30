@@ -1439,6 +1439,21 @@
   }
 }
 
+// Done then to go, end to end with a 2px gap: only the last part gets the rounded end.
+.barSplit {
+  display: flex;
+  gap: 2px;
+
+  span { flex: none; }
+  span:not(:last-child) { border-radius: 0; }
+}
+
+.barToGo { opacity: 0.35; }
+
+.thNote { margin-left: 0.3rem; color: var(--muted); font-weight: 400; font-size: 0.8em; }
+
+.weeklyTitle { display: inline-flex; align-items: center; gap: 0.75rem; }
+
 .weekly {
   margin: 1.25rem 0 0;
 

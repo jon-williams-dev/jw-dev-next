@@ -3,7 +3,7 @@ import Image from 'next/image'
 import { Inter } from 'next/font/google'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
-    EFFORTS, EFFORT_HINTS, ITEM_STATES, PRIORITIES, PROJECT_STATUSES,
+    EFFORTS, EFFORT_HINTS, ITEM_STATES, ownerOrder, ownersOf, PRIORITIES, PROJECT_STATUSES,
     backupOf, blankItem, blankProject, cleanKey, coloured, dailyUpdate, findTicket, fmtRange, followsDates, fullUrl, isDate, itemMessage,
     lateDependencies, numbered, paced, parseTags, projectProgress, readBackup, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
 } from '../lib/overlap'
@@ -494,7 +494,8 @@ const tagsIn = (project) => [...new Set([...project.tags, ...project.items.flatM
 
 // The form's copy of a project or item: tags as text, the rest as stored.
 const toDraft = (v) => ({ ...v, tagsText: v.tags.join(', '), links: v.links || [] })
-const fromDraft = ({ tagsText, ...v }) => ({ ...v, name: v.name.trim(), owner: parseTags(v.owner.replace(/&/g, ',')).join(', '), tags: parseTags(tagsText), progress: Number(v.progress), links: v.links.map(fullUrl).filter(Boolean) })
+const people = (text) => parseTags(String(text || '').replace(/&/g, ',')).join(', ')
+const fromDraft = ({ tagsText, ...v }) => ({ ...v, name: v.name.trim(), owner: people(v.owner), tags: parseTags(tagsText), progress: Number(v.progress), links: v.links.map(fullUrl).filter(Boolean) })
 
 function useDraft(initial) {
     const [draft, setDraft] = useState(() => toDraft(initial))
@@ -637,9 +638,19 @@ function ItemEditor({ item, project, isNew, onSave, onDelete, onClose }) {
 
     const toggleDependency = (id) => setDraft((d) => ({ ...d, dependsOn: d.dependsOn.includes(id) ? d.dependsOn.filter((x) => x !== id) : [...d.dependsOn, id] }))
 
+    // Whoever it's blocked by: anyone on the project, offered as chips, or someone typed in.
+    const blockers = ownersOf({ owner: draft.blockedBy })
+    const team = [...new Set([...ownerOrder(project), ...project.items.flatMap((i) => ownersOf({ owner: i.blockedBy }))])]
+    const toggleBlocker = (name) => setDraft((d) => {
+        const now = ownersOf({ owner: d.blockedBy })
+        return { ...d, blockedBy: (now.includes(name) ? now.filter((n) => n !== name) : [...now, name]).join(', ') }
+    })
+
     const submit = (e) => {
         e.preventDefault()
-        const next = fromDraft(draft)
+        const { blockedBy, blockedReason, ...rest } = fromDraft(draft)
+        // Who it's blocked by only means something while it's Blocked.
+        const next = rest.state === 'Blocked' ? { ...rest, blockedBy: people(blockedBy), blockedReason: (blockedReason || '').trim() } : rest
         const found = validateItem(next, project)
         setErrors(found)
         if (!Object.keys(found).length) onSave(next)
@@ -667,6 +678,25 @@ function ItemEditor({ item, project, isNew, onSave, onDelete, onClose }) {
                         )} />
                     <Field label="State">{(a) => <select {...a} value={draft.state}
                         onChange={(e) => setDraft((d) => ({ ...withState(d, e.target.value), manualProgress: e.target.value === 'In progress' ? false : d.manualProgress }))}>{ITEM_STATES.map((s) => <option key={s}>{s}</option>)}</select>}</Field>
+                    {draft.state === 'Blocked' && (
+                        <>
+                            <Field label="Blocked by" hint={team.length ? 'Pick who it’s waiting on, or type a name' : 'Who it’s waiting on'}>
+                                {(a) => (
+                                    <>
+                                        <input {...a} value={draft.blockedBy || ''} onChange={set('blockedBy')} placeholder="e.g. Elena, Electrician" />
+                                        {team.length > 0 && (
+                                            <div className={styles.tagPicker} role="group" aria-label="People on the project">
+                                                {team.map((n) => <button key={n} type="button" aria-pressed={blockers.includes(n)} onClick={() => toggleBlocker(n)}>{n}</button>)}
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </Field>
+                            <Field label="Waiting for" hint="What has to happen first">
+                                {(a) => <input {...a} value={draft.blockedReason || ''} onChange={set('blockedReason')} placeholder="e.g. the worktop order" />}
+                            </Field>
+                        </>
+                    )}
                     <Field label="Effort" wide hint={draft.effort ? EFFORT_HINTS[draft.effort] : 'How demanding is it overall, not how long it runs? Until it’s rated it counts as Moderate.'}>
                         {(a) => (
                             <div id={a.id} className={styles.effortPicker} role="radiogroup" aria-label="Effort">

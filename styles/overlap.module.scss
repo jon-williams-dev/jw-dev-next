@@ -12,6 +12,7 @@
   --accent-text: #ffffff;
   --danger: #c92a2a;
   --today: #e03131;
+  --blocked: #a35f00;
   --focus: #2f6fed;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
   // Owners in the overview's charts, in a fixed order (checked for colour blindness, light and dark).
@@ -93,6 +94,7 @@
   --accent-text: #0f1218;
   --danger: #ff6b6b;
   --today: #ff6b6b;
+  --blocked: #e8a33d;
   --focus: #7aa2ff;
   --shadow: none;
   --series-1: #3987e5;
@@ -1001,6 +1003,18 @@
   box-shadow: inset 3px 0 0 var(--today);
 }
 
+.blockedNote {
+  display: block;
+  max-width: 11rem;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  color: var(--blocked);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .todayNote {
   color: var(--today) !important;
   font-weight: 600;
@@ -1367,6 +1381,8 @@
 }
 
 .itemFactWide { grid-column: 1 / -1; }
+
+.blockedFact { color: var(--blocked) !important; font-weight: 600; }
 
 // ── toast ────────────────────────────────────────────────────────────────────
 

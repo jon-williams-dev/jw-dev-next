@@ -55,6 +55,7 @@ export default function Overview({ project }) {
                             <th scope="col">Jobs done</th>
                             <th scope="col" className={styles.num}>On time</th>
                             <th scope="col" className={styles.num}>Overdue now</th>
+                            <th scope="col" className={styles.num}>Blocking</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -75,6 +76,7 @@ export default function Overview({ project }) {
                                 </td>
                                 <td className={styles.num}>{r.done ? `${Math.round((r.onTime / r.done) * 100)}%` : <span className={styles.muted}>–</span>}</td>
                                 <td className={styles.num}>{r.overdue ? <span className={styles.overdueNote}>{r.overdue}</span> : <span className={styles.muted}>0</span>}</td>
+                                <td className={styles.num}>{r.blocking ? <strong className={styles.blockedFact}>{r.blocking}</strong> : <span className={styles.muted}>0</span>}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -88,6 +90,7 @@ export default function Overview({ project }) {
                 {' '}{unrated > 0 ? `${unrated} open job${unrated === 1 ? ' isn’t rated yet and counts as Moderate until it is.' : 's aren’t rated yet and count as Moderate until they are.'}` : 'Every open job is rated.'}
                 {' '}Assigned, Open and Workload cover everyone’s jobs so far (cancelled ones aside), so a finished job keeps its effort; Jobs done and On time are for the period chosen above.
                 {' '}A shared job counts in full for each of its owners, and on time means done by its end date.
+                {' '}Blocking is how many blocked jobs are waiting on that person.
             </p>
         </section>
     )

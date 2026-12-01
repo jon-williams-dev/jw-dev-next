@@ -2,14 +2,14 @@
 // by the hallway screen's /stauperle13/overlap (look only: leave out the on… handlers).
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { EFFORTS, EFFORT_HINTS, PRIORITIES, PRIORITY_COLOURS, blockedText, blockersOf, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, ownersOf, projectProgress, sequenced, shortUrl, ticket, toMs, waitingOn } from '../lib/overlap'
+import { EFFORTS, EFFORT_HINTS, ITEM_STATES, PRIORITIES, PRIORITY_COLOURS, blockedText, blockersOf, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, ownersOf, projectProgress, sequenced, shortUrl, ticket, toMs, waitingOn } from '../lib/overlap'
 import styles from '../styles/overlap.module.scss'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
 
 // ── project summary ──────────────────────────────────────────────────────────
 
-export function ProjectSummary({ project, onEdit, onDelete, onDailyUpdate }) {
+export function ProjectSummary({ project, onEdit, onDelete, onDailyUpdate, onCalendar }) {
     const count = (state) => project.items.filter((i) => i.state === state).length
     const peak = busiest(project)
     const today = todayLocal()
@@ -37,11 +37,12 @@ export function ProjectSummary({ project, onEdit, onDelete, onDailyUpdate }) {
                         <span>{project.priority} priority</span>
                     </p>
                 </div>
-                {onEdit && (
+                {(onDailyUpdate || onEdit) && (
                     <div className={styles.row}>
-                        <button type="button" onClick={onDailyUpdate}>Daily update</button>
-                        <button type="button" onClick={onEdit}>Edit project</button>
-                        <button type="button" className={styles.danger} onClick={onDelete}>Delete</button>
+                        {onDailyUpdate && <button type="button" onClick={onDailyUpdate}>Daily update</button>}
+                        {onCalendar && <button type="button" onClick={onCalendar}>Calendar</button>}
+                        {onEdit && <button type="button" onClick={onEdit}>Edit project</button>}
+                        {onDelete && <button type="button" className={styles.danger} onClick={onDelete}>Delete</button>}
                     </div>
                 )}
             </div>
@@ -119,12 +120,13 @@ export function Links({ urls, max = Infinity }) {
 
 // Within a group any chosen value will do (Elena or Jonny); across groups all must match.
 // `today` keeps the items whose dates take in today, `overdue` those past their dates and not done.
-export const NO_FILTER = { hideDone: false, today: false, overdue: false, owners: [], priorities: [], efforts: [], tags: [] }
+export const NO_FILTER = { hideDone: false, today: false, overdue: false, states: [], owners: [], priorities: [], efforts: [], tags: [] }
 const NOT_RATED = 'Not rated'
-export const isFiltering = (f) => f.hideDone || f.today || f.overdue || f.owners.length > 0 || f.priorities.length > 0 || f.efforts.length > 0 || f.tags.length > 0
+export const isFiltering = (f) => f.hideDone || f.today || f.overdue || f.states.length > 0 || f.owners.length > 0 || f.priorities.length > 0 || f.efforts.length > 0 || f.tags.length > 0
 export const matches = (item, f) => !(f.hideDone && item.state === 'Done')
     && (!f.today || isToday(item, todayLocal()))
     && (!f.overdue || isOverdue(item, todayLocal()))
+    && (!f.states.length || f.states.includes(item.state))
     && (!f.owners.length || ownersOf(item).some((o) => f.owners.includes(o)))
     && (!f.priorities.length || f.priorities.includes(item.priority))
     && (!f.efforts.length || f.efforts.includes(item.effort || NOT_RATED))
@@ -135,6 +137,7 @@ export function FilterBar({ project, filter, setFilter, count }) {
     if (project.items.length < 2) return null
     const distinct = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b))
     const groups = [
+        ['states', 'State', ITEM_STATES.filter((st) => project.items.some((i) => i.state === st))],
         ['owners', 'Owner', distinct(project.items.flatMap(ownersOf))],
         ['priorities', 'Priority', [...PRIORITIES].reverse().filter((p) => project.items.some((i) => i.priority === p))],
         ['efforts', 'Effort', [...EFFORTS, NOT_RATED].filter((e) => project.items.some((i) => (i.effort || NOT_RATED) === e))],

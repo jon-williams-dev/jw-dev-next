@@ -5,10 +5,11 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
     EFFORTS, EFFORT_HINTS, ITEM_STATES, ownerOrder, ownersOf, projectKey, searchItems, PRIORITIES, PROJECT_STATUSES,
     backupOf, blankItem, blankProject, cleanKey, coloured, dailyUpdate, findTicket, fmtRange, followsDates, fullUrl, isDate, itemMessage,
-    lateDependencies, numbered, paced, parseTags, projectProgress, readBackup, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
+    lateDependencies, numbered, whenAgo, withActivity, paced, parseTags, projectProgress, readBackup, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
 } from '../lib/overlap'
 import OverlapChart from '../components/overlap_chart'
 import Overview from '../components/overlap_overview'
+import { ActivityFeed, ItemActivity } from '../components/overlap_activity'
 import { useOverlapStore } from '../components/overlap_store'
 import { FilterBar, ItemDetails, ItemList, NO_FILTER, ProjectSummary, byDate, isFiltering, matches } from '../components/overlap_views'
 import styles from '../styles/overlap.module.scss'
@@ -19,12 +20,28 @@ const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
 const UNDO_LIMIT = 50
 const TOAST_MS = 6000
 
+const ME_STORAGE = 'jw-overlap:me' // who's using this device, for the activity log
+
+// Everyone who owns a job in any project, for picking who you are and whose calendar to subscribe to.
+const peopleIn = (projects) => [...new Set(projects.flatMap((p) => ownerOrder(p)))]
+
 // An item's own address: /jw-overlap?item=STA-12.
 const itemUrl = (ref) => `${window.location.origin}/jw-overlap?item=${encodeURIComponent(ref)}`
 
 // JW Overlap Chart: plan a project as overlapping circles, one per item, on a single date line.
 export default function OverlapPage() {
-    const { state, setState, sync, stored, signIn, retry } = useOverlapStore() // { projects, currentId }
+    const [me, setMeRaw] = useState('') // who's using this device
+    useEffect(() => { try { setMeRaw(localStorage.getItem(ME_STORAGE) || '') } catch { } }, [])
+    const setMe = (name) => {
+        setMeRaw(name)
+        try { localStorage.setItem(ME_STORAGE, name) } catch { }
+    }
+    const { state, setState, sync, stored, signIn, retry } = useOverlapStore(me) // { projects, currentId, activity }
+    // Without the key the page is look only: nothing to change, nothing saved.
+    const editable = !['readonly', 'badkey', 'local'].includes(sync.status)
+    const [askingWho, setAskingWho] = useState(false)
+    const [showingHistory, setShowingHistory] = useState(false)
+    const [calendar, setCalendar] = useState(false)
     const [askingKey, setAskingKey] = useState(false)
     const [editingProject, setEditingProject] = useState(null) // a draft project, new or existing
     const [editingItem, setEditingItem] = useState(null) // a draft item
@@ -46,10 +63,12 @@ export default function OverlapPage() {
     const viewed = viewing && project?.items.find((i) => i.id === viewing)
     const shown = project && filtering ? { ...project, items: project.items.filter((i) => matches(i, filter)) } : project
 
-    // Every change goes through here, so it can be undone.
-    const commit = (next, message) => {
+    // Every change goes through here, so it can be undone, and goes in the activity log under whoever
+    // this is (`note` in place of the details, as for a restore).
+    const commit = (next, message, note = null) => {
+        if (!editable) return
         history.current = [...history.current.slice(-(UNDO_LIMIT - 1)), state]
-        setState(next)
+        setState(withActivity(state, next, me, undefined, note))
         setToast({ message, at: Date.now() })
     }
 
@@ -200,11 +219,23 @@ export default function OverlapPage() {
         const plural = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`
         if (!window.confirm(`Replace all your projects with the backup's ${plural(n, 'project')} and ${plural(items, 'item')}${when}?\n\nThis changes them for everyone. You can undo it straight afterwards.`)) return
         const keep = backup.projects.some((p) => p.id === state.currentId)
-        commit({ projects: backup.projects, currentId: keep ? state.currentId : backup.projects[0]?.id ?? null }, `Restored ${plural(n, 'project')} from the backup`)
+        commit({ projects: backup.projects, currentId: keep ? state.currentId : backup.projects[0]?.id ?? null }, `Restored ${plural(n, 'project')} from the backup`,
+            `restored a backup${when ? ` (${when.slice(2)})` : ''}`)
         setActive(null)
         setViewing(null)
     }
     const backupInput = useRef(null)
+
+    // A copy the server kept (see HistoryDialog), in place of everything now; Undo puts it back.
+    const restoreVersion = (version) => {
+        const keep = version.data.projects.some((p) => p.id === state.currentId)
+        const when = whenAgo(version.updated)
+        commit({ ...version.data, activity: state.activity, currentId: keep ? state.currentId : version.data.projects[0]?.id ?? null },
+            `Restored the copy from ${when}`, `restored the copy from ${when}`)
+        setShowingHistory(false)
+        setActive(null)
+        setViewing(null)
+    }
 
     const switchProject = (id) => {
         setState((s) => ({ ...s, currentId: id }))
@@ -225,6 +256,15 @@ export default function OverlapPage() {
                 {state && (
                     <div className={styles.barActions}>
                         <SyncStatus sync={sync} onSignIn={() => setAskingKey(true)} onRetry={retry} />
+                        {editable && sync.status !== 'loading' && (
+                            <button type="button" className={styles.whoButton} onClick={() => setAskingWho(true)} title="Who’s using this device, for the activity log">
+                                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                                    <circle cx="8" cy="5" r="3" fill="currentColor" />
+                                    <path d="M2 15c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5z" fill="currentColor" />
+                                </svg>
+                                {me || 'Who are you?'}
+                            </button>
+                        )}
                         {state.projects.length > 0 && (
                             <label className={styles.switcher}>
                                 <span className={styles.srOnly}>Project</span>
@@ -233,12 +273,25 @@ export default function OverlapPage() {
                                 </select>
                             </label>
                         )}
-                        <button type="button" className={styles.primary} onClick={() => setEditingProject(blankProject(todayLocal()))}>+ New project</button>
+                        {editable && <button type="button" className={styles.primary} onClick={() => setEditingProject(blankProject(todayLocal()))}>+ New project</button>}
                     </div>
                 )}
             </header>
 
             <main className={styles.main}>
+                {state && !editable && sync.status !== 'loading' && (
+                    <div className={styles.viewOnly} role="status">
+                        <span><strong>View only.</strong> {sync.status === 'badkey' ? 'That key doesn’t unlock editing.' : 'You can look around, share and subscribe; changing anything needs the key.'}</span>
+                        <button type="button" onClick={() => setAskingKey(true)}>Unlock editing</button>
+                    </div>
+                )}
+                {state && editable && sync.status !== 'loading' && !me && (
+                    <div className={styles.viewOnly} role="status">
+                        <span><strong>Who’s using this device?</strong> So the activity log can say who changed what.</span>
+                        <button type="button" onClick={() => setAskingWho(true)}>Choose</button>
+                    </div>
+                )}
+
                 {!state ? null : !project ? (
                     <section className={styles.empty}>
                         <Logo className={styles.emptyLogo} width={360} />
@@ -251,39 +304,45 @@ export default function OverlapPage() {
                     </section>
                 ) : (
                     <>
-                        <ProjectSummary project={project} onDailyUpdate={() => setSharing(true)} onEdit={() => setEditingProject(project)} onDelete={() => deleteProject(project)} />
+                        <ProjectSummary project={project} onDailyUpdate={() => setSharing(true)} onCalendar={() => setCalendar(true)}
+                            onEdit={editable ? () => setEditingProject(project) : null} onDelete={editable ? () => deleteProject(project) : null} />
 
                         <section className={styles.card} aria-labelledby="chart-title">
                             <div className={styles.cardHead}>
                                 <h2 id="chart-title">Timeline</h2>
-                                <button type="button" className={styles.primary} onClick={() => setEditingItem(blankItem(project))}>+ Add item</button>
+                                {editable && <button type="button" className={styles.primary} onClick={() => setEditingItem(blankItem(project))}>+ Add item</button>}
                             </div>
                             <FilterBar project={project} filter={filter} setFilter={setFilter} count={shown.items.length} />
-                            <OverlapChart project={shown} active={active} setActive={setActive} onOpen={setEditingItem} onChange={moveItem}
+                            <OverlapChart project={shown} active={active} setActive={setActive} onOpen={editable ? setEditingItem : (item) => setViewing(item.id)} onChange={moveItem}
+                                readOnly={!editable} zoomable
                                 onReset={() => { setFilter(NO_FILTER); setActive(null) }} />
                         </section>
 
                         <section className={styles.card} aria-labelledby="items-title">
                             <div className={styles.cardHead}>
                                 <h2 id="items-title">Items <span className={styles.count}>{filtering ? `${shown.items.length} of ${project.items.length}` : project.items.length}</span></h2>
-                                {project.manualOrder && <button type="button" onClick={sortByDate}>Sort by date</button>}
+                                {editable && project.manualOrder && <button type="button" onClick={sortByDate}>Sort by date</button>}
                             </div>
                             {/* Reordering needs every row in view, so it's off while filtering. */}
-                            <ItemList project={shown} active={active} setActive={setActive} onView={(item) => setViewing(item.id)} onOpen={setEditingItem} onShare={shareItem}
+                            <ItemList project={shown} active={active} setActive={setActive} onView={(item) => setViewing(item.id)} onOpen={editable ? setEditingItem : null} onShare={shareItem}
                                 onDelete={(item) => window.confirm(`Delete “${item.name}”?`) && deleteItem(item)}
-                                onReorder={filtering ? null : reorderItems} />
+                                onReorder={filtering || !editable ? null : reorderItems} />
                         </section>
 
                         <Overview project={project} />
+
+                        <ActivityFeed project={project} activity={state.activity} onView={setViewing} />
                     </>
                 )}
 
                 <footer className={styles.storage}>
-                    {sync.status === 'local' || sync.status === 'badkey' ? (
+                    {!editable ? (
                         <>
-                            {stored ? 'Saved in this browser only: clearing your browser data removes it.' : 'This browser won’t let the page save (private window or storage full): changes will be lost on reload.'}
-                            {' '}<button type="button" className={styles.link} onClick={() => setAskingKey(true)}>Sync across devices</button>
+                            View only.
+                            {' '}<button type="button" className={styles.link} onClick={() => setAskingKey(true)}>Unlock editing</button>
                         </>
+                    ) : !stored ? (
+                        <>This browser won’t keep a copy (private window or storage full), so changes made offline are lost on reload.</>
                     ) : (
                         <>
                             Saved to the server, so every browser sees the same projects, with a copy here for when you’re offline.
@@ -292,8 +351,9 @@ export default function OverlapPage() {
                     {state && (
                         <>
                             {' · '}
-                            {state.projects.length > 0 && <><button type="button" className={styles.link} onClick={downloadBackup}>Download a backup</button>{' · '}</>}
-                            <button type="button" className={styles.link} onClick={() => backupInput.current.click()}>Restore from a backup</button>
+                            <button type="button" className={styles.link} onClick={() => setShowingHistory(true)}>History</button>
+                            {state.projects.length > 0 && <>{' · '}<button type="button" className={styles.link} onClick={downloadBackup}>Download a backup</button></>}
+                            {editable && <>{' · '}<button type="button" className={styles.link} onClick={() => backupInput.current.click()}>Restore from a backup</button></>}
                             <input ref={backupInput} type="file" accept="application/json,.json" hidden
                                 onChange={(e) => { restoreBackup(e.target.files[0]); e.target.value = '' }} />
                         </>
@@ -309,13 +369,17 @@ export default function OverlapPage() {
                 </div>
             )}
 
+            {askingWho && <WhoDialog people={peopleIn(state?.projects || [])} me={me} onChoose={(name) => { setMe(name); setAskingWho(false) }} onClose={() => setAskingWho(false)} />}
+            {showingHistory && <HistoryDialog editable={editable} onRestore={restoreVersion} onClose={() => setShowingHistory(false)} />}
+            {calendar && state && <CalendarDialog people={peopleIn(state.projects)} onClose={() => setCalendar(false)} />}
+
             {askingKey && <KeyDialog rejected={sync.status === 'badkey'} onSubmit={(key) => { signIn(key); setAskingKey(false) }} onClose={() => setAskingKey(false)} />}
 
             {sharing && project && <DailyUpdateDialog project={project} onClose={() => setSharing(false)} />}
 
             {viewed && (
-                <ItemDialog project={project} item={viewed} onClose={() => setViewing(null)} onView={setViewing}
-                    onEdit={() => { setViewing(null); setEditingItem(viewed) }} />
+                <ItemDialog project={project} item={viewed} activity={state.activity} onClose={() => setViewing(null)} onView={setViewing}
+                    onEdit={editable ? () => { setViewing(null); setEditingItem(viewed) } : null} />
             )}
 
             {editingProject && (
@@ -343,17 +407,18 @@ export default function OverlapPage() {
 
 // ── saving ───────────────────────────────────────────────────────────────────
 
-const SYNC_LABELS = { loading: 'Connecting…', saving: 'Saving…', saved: 'Saved', offline: 'Offline', badkey: 'Key not accepted', local: 'This browser only' }
+const SYNC_LABELS = { loading: 'Connecting…', saving: 'Saving…', saved: 'Saved', offline: 'Offline', badkey: 'Key not accepted', local: 'View only', readonly: 'View only' }
 
 function SyncStatus({ sync, onSignIn, onRetry }) {
     const time = sync.updated && new Date(sync.updated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     const title = {
         saved: time ? `Saved to the server at ${time}` : 'Saved to the server',
         offline: 'Can’t reach the server: changes are kept in this browser. Click to try again.',
-        local: 'Saved in this browser only. Click to sync across devices.',
+        local: 'View only. Click to enter the key that unlocks editing.',
+        readonly: 'View only. Click to enter the key that unlocks editing.',
         badkey: 'The key wasn’t accepted. Click to enter it again.',
     }[sync.status]
-    const action = { local: onSignIn, badkey: onSignIn, offline: onRetry }[sync.status]
+    const action = { local: onSignIn, readonly: onSignIn, badkey: onSignIn, offline: onRetry }[sync.status]
     const content = <><span className={styles.syncDot} aria-hidden="true" />{SYNC_LABELS[sync.status]}</>
     return action
         ? <button type="button" className={styles.sync} data-status={sync.status} title={title} onClick={action}>{content}</button>
@@ -364,11 +429,10 @@ function KeyDialog({ rejected, onSubmit, onClose }) {
     const [value, setValue] = useState('')
     const id = useId()
     return (
-        <Modal title="Sync across devices" onClose={onClose}>
+        <Modal title="Unlock editing" onClose={onClose}>
             <form onSubmit={(e) => { e.preventDefault(); if (value.trim()) onSubmit(value) }}>
                 <p className={styles.dialogNote}>
-                    Enter your key to save your projects to the server, so they’re the same on every device.
-                    Projects that are only in this browser are added, not replaced.
+                    Anyone can look at the projects; changing them needs the key. This device remembers it.
                 </p>
                 {rejected && <p className={styles.alert} role="alert">That key wasn’t accepted. Check it and try again.</p>}
                 <div className={styles.field}>
@@ -379,7 +443,7 @@ function KeyDialog({ rejected, onSubmit, onClose }) {
                 <div className={styles.dialogActions}>
                     <span className={styles.spacer} />
                     <button type="button" onClick={onClose}>Cancel</button>
-                    <button type="submit" className={styles.primary}>Connect</button>
+                    <button type="submit" className={styles.primary}>Unlock</button>
                 </div>
             </form>
         </Modal>
@@ -389,7 +453,7 @@ function KeyDialog({ rejected, onSubmit, onClose }) {
 // ── one item ─────────────────────────────────────────────────────────────────
 
 // An item's own view, with its link to send: WhatsApp, the share sheet, or copied.
-function ItemDialog({ project, item, onClose, onEdit, onView }) {
+function ItemDialog({ project, item, activity, onClose, onEdit, onView }) {
     const ref = ticket(project, item)
     const url = itemUrl(ref)
     const text = itemMessage(project, item, todayLocal(), url)
@@ -408,12 +472,139 @@ function ItemDialog({ project, item, onClose, onEdit, onView }) {
     return (
         <Modal title={ref || 'Item'} onClose={onClose}>
             <ItemDetails project={project} item={item} onView={onView} />
+            <div className={styles.itemView}><ItemActivity item={item} activity={activity} /></div>
             <div className={styles.dialogActions}>
                 <button type="button" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
                 {canShare && <button type="button" onClick={share}>Share…</button>}
                 <a className={styles.button} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">WhatsApp</a>
                 <span className={styles.spacer} />
-                <button type="button" className={styles.primary} onClick={onEdit}>Edit</button>
+                {onEdit && <button type="button" className={styles.primary} onClick={onEdit}>Edit</button>}
+            </div>
+        </Modal>
+    )
+}
+
+// ── who, history, calendar ───────────────────────────────────────────────────
+
+// Who's using this device: one of the project's people, or another name.
+function WhoDialog({ people, me, onChoose, onClose }) {
+    const [other, setOther] = useState(people.includes(me) ? '' : me)
+    const id = useId()
+    return (
+        <Modal title="Who’s using this device?" onClose={onClose}>
+            <p className={styles.dialogNote}>The activity log and the history say who made each change. This device remembers it.</p>
+            <div className={styles.tagPicker} role="group" aria-label="People">
+                {people.map((p) => <button key={p} type="button" aria-pressed={me === p} onClick={() => onChoose(p)}>{p}</button>)}
+            </div>
+            <form className={styles.whoOther} onSubmit={(e) => { e.preventDefault(); if (other.trim()) onChoose(other.trim()) }}>
+                <label htmlFor={id}>Someone else</label>
+                <input id={id} value={other} onChange={(e) => setOther(e.target.value)} placeholder="Your name" />
+                <button type="submit" disabled={!other.trim()}>Use this name</button>
+            </form>
+        </Modal>
+    )
+}
+
+// The copies the server kept over the last 30 days (one per ten minutes of editing), newest first,
+// grouped by day; any can be restored, and Undo puts things back.
+function HistoryDialog({ editable, onRestore, onClose }) {
+    const [versions, setVersions] = useState(null)
+    const [error, setError] = useState(null)
+    const [busy, setBusy] = useState(null)
+    useEffect(() => {
+        fetch('/api/overlap?history', { cache: 'no-store' }).then((r) => r.json())
+            .then((body) => (body.versions ? setVersions(body.versions) : setError(body.error || 'Couldn’t load the history')))
+            .catch(() => setError('Couldn’t reach the server'))
+    }, [])
+    const restore = async (v) => {
+        if (!window.confirm(`Replace everything with the copy from ${whenAgo(v.updated)} (${v.summary})?\n\nThis changes it for everyone. You can undo it straight afterwards.`)) return
+        setBusy(v.id)
+        try {
+            const body = await (await fetch(`/api/overlap?history=${v.id}`, { cache: 'no-store' })).json()
+            if (!body.data) throw new Error(body.error)
+            onRestore(body)
+        } catch (e) {
+            setError(e.message || 'Couldn’t load that copy')
+            setBusy(null)
+        }
+    }
+    const days = []
+    for (const v of versions || []) {
+        const day = new Date(v.updated).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+        if (days.at(-1)?.day !== day) days.push({ day, versions: [] })
+        days.at(-1).versions.push(v)
+    }
+    return (
+        <Modal title="History" onClose={onClose}>
+            <p className={styles.dialogNote}>
+                The server keeps a copy every ten minutes or so while people make changes, for 30 days.
+                {editable ? ' Restoring one replaces everything for everyone, and can be undone.' : ' Unlock editing to restore one.'}
+            </p>
+            {error && <p className={styles.alert} role="alert">{error}</p>}
+            {!versions && !error && <p className={styles.muted}>Loading…</p>}
+            {versions && !versions.length && <p className={styles.muted}>Nothing kept yet: the first copy is kept with the next change.</p>}
+            <div className={styles.historyList}>
+                {days.map((d) => (
+                    <section key={d.day}>
+                        <h3>{d.day}</h3>
+                        <ul>
+                            {d.versions.map((v, n) => (
+                                <li key={v.id}>
+                                    <span>
+                                        <strong>{new Date(v.updated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</strong>
+                                        {' '}{v.who || 'Someone'}
+                                        <small>{v.summary}{d === days[0] && n === 0 ? ' · the latest' : ''}</small>
+                                    </span>
+                                    {editable && !(d === days[0] && n === 0) && (
+                                        <button type="button" onClick={() => restore(v)} disabled={busy !== null}>{busy === v.id ? 'Restoring…' : 'Restore'}</button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ))}
+            </div>
+        </Modal>
+    )
+}
+
+// Links to subscribe to the jobs in a calendar app: everyone's, or one person's.
+function CalendarDialog({ people, onClose }) {
+    const [who, setWho] = useState('')
+    const [done, setDone] = useState(false)
+    const [copied, setCopied] = useState(false)
+    const query = new URLSearchParams({ ...(who ? { owner: who } : {}), ...(done ? { done: '1' } : {}) }).toString()
+    const url = `${window.location.origin}/api/overlap/calendar${query ? `?${query}` : ''}`
+    const webcal = url.replace(/^https?:/, 'webcal:')
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(url)
+            setCopied(true)
+        } catch { window.prompt('Copy the link:', url) }
+    }
+    useEffect(() => setCopied(false), [url])
+    return (
+        <Modal title="Calendar" onClose={onClose}>
+            <p className={styles.dialogNote}>
+                Subscribe to see the jobs in your calendar app, one all-day event each, kept up to date
+                (Apple and Outlook check every hour or so, Google only about once a day).
+            </p>
+            <div className={styles.field}>
+                <span className={styles.fieldLabel}>Whose jobs</span>
+                <div className={styles.tagPicker} role="radiogroup" aria-label="Whose jobs">
+                    <button type="button" role="radio" aria-checked={!who} onClick={() => setWho('')}>Everyone’s</button>
+                    {people.map((p) => <button key={p} type="button" role="radio" aria-checked={who === p} onClick={() => setWho(p)}>{p}</button>)}
+                </div>
+            </div>
+            <label className={styles.check}>
+                <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} /> Include finished jobs
+            </label>
+            <p className={styles.calendarUrl}><code>{url}</code></p>
+            <div className={styles.dialogActions}>
+                <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+                <span className={styles.spacer} />
+                <a className={styles.button} href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`} target="_blank" rel="noreferrer">Google Calendar</a>
+                <a className={`${styles.button} ${styles.primary}`} href={webcal}>Apple / Outlook</a>
             </div>
         </Modal>
     )

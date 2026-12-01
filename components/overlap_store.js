@@ -1,6 +1,7 @@
 // Where /jw-overlap keeps its projects: on the server (pages/api/overlap.js) so every browser sees
-// the same ones, with a copy in the browser so it works offline and opens instantly. A key is only
-// needed if the server has been locked with OVERLAP_KEY.
+// the same ones, with a copy in the browser so it works offline and opens instantly. Anyone can look;
+// changing anything needs the key once the server is locked with OVERLAP_KEY, and without it the
+// page is view only.
 //
 // The server copy wins when the page opens, with two exceptions: the first time a browser connects,
 // projects only it has are added to the server's rather than thrown away (but not the sample a new
@@ -8,6 +9,7 @@
 // the server copy in the meantime. While the page is open it checks the server every so often, so
 // every browser shows the same projects.
 
+import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 import { STORAGE_KEY, loadState, saveState } from '../lib/overlap'
 
@@ -39,8 +41,10 @@ function merge(server, local) {
     return { projects: [...server.projects, ...local.projects.filter((p) => !known.has(p.id) && p.id !== 'sample')], currentId: server.currentId || local.currentId }
 }
 
-// status: 'loading' | 'local' (server locked, no key) | 'saving' | 'saved' | 'offline' | 'badkey'
-export function useOverlapStore() {
+// status: 'loading' | 'readonly' (no key, or not the right one) | 'local' (an older server that
+// won't even show without a key) | 'saving' | 'saved' | 'offline' | 'badkey'
+// `who` is sent with each save, for the history of saved copies.
+export function useOverlapStore(who = '') {
     const [state, setStateRaw] = useState(null)
     const [sync, setSync] = useState({ status: 'loading', updated: null, message: null })
     const [stored, setStored] = useState(true) // whether the browser copy could be written
@@ -51,6 +55,17 @@ export function useOverlapStore() {
     const pushing = useRef(false)
     const latest = useRef(null)
     const loaded = useRef(null) // the browser's copy as it was loaded: showing it isn't a change to save
+    const whoRef = useRef(who)
+    whoRef.current = who
+
+    // Next puts back the address the page loaded with once it's ready, key and all: take it out
+    // again then, so it isn't left in the address bar to be copied or shared.
+    const router = useRouter()
+    useEffect(() => {
+        if (!router.isReady || !('key' in router.query)) return
+        const { key: _, ...query } = router.query
+        router.replace({ pathname: router.pathname, query }, undefined, { shallow: true })
+    }, [router.isReady, router.query.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const request = (method, body) => fetch(API, {
         method,
@@ -82,7 +97,7 @@ export function useOverlapStore() {
         setSync((s) => ({ ...s, status: 'saving' }))
         pushing.current = true
         try {
-            const res = await request('PUT', { data, version: version.current })
+            const res = await request('PUT', { data, version: version.current, who: whoRef.current })
             const body = await res.json().catch(() => ({}))
             if (res.status === 409) return fromServer(body.data, body.version, body.updated, 'Changed on another device, so the latest copy was loaded.')
             if (res.status === 401) return setSync({ status: 'badkey', updated: null, message: body.error })
@@ -110,6 +125,17 @@ export function useOverlapStore() {
                 return setSync({ status: key.current ? 'badkey' : 'local', updated: null, message: key.current ? body.error : null })
             }
             if (!res.ok) throw new Error(body.error)
+            if (body.canEdit === false) { // look, don't touch: the server's copy, and nothing sent back
+                write(DIRTY_STORAGE, '')
+                if (body.data && !(serverCopy.current && body.version === version.current)) { // only when it's news
+                    latest.current = body.data
+                    synced(body.data, body.version)
+                    setStateRaw(body.data)
+                } else if (!body.data) showLocal()
+                const status = key.current ? 'badkey' : 'readonly'
+                return setSync((s) => (s.status === status ? { ...s, updated: body.updated }
+                    : { status, updated: body.updated, message: key.current ? 'That key doesn’t unlock editing.' : null }))
+            }
             if (!body.data) { // nothing on the server yet: this browser's projects become the first copy
                 version.current = 0
                 showLocal()

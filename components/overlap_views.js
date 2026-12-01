@@ -2,7 +2,7 @@
 // by the hallway screen's /stauperle13/overlap (look only: leave out the on… handlers).
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { EFFORTS, EFFORT_HINTS, PRIORITIES, PRIORITY_COLOURS, blockedText, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, ownersOf, projectProgress, sequenced, shortUrl, ticket, toMs } from '../lib/overlap'
+import { EFFORTS, EFFORT_HINTS, PRIORITIES, PRIORITY_COLOURS, blockedText, blockersOf, busiest, daysBetween, fmtDuration, fmtRange, fmtShort, isOverdue, overdueBy, ownersOf, projectProgress, sequenced, shortUrl, ticket, toMs, waitingOn } from '../lib/overlap'
 import styles from '../styles/overlap.module.scss'
 
 const todayLocal = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
@@ -389,7 +389,7 @@ export function ItemList({ project, active, setActive, onView, onOpen, onShare, 
                                     <span className={styles.badge} data-tone={item.state}>{item.state}</span>
                                     {isOverdue(item, today) && <span className={styles.badge} data-tone="Overdue">Overdue</span>}
                                 </span>
-                                {blockedText(item) && <span className={styles.blockedNote} title={`Blocked ${blockedText(item)}`}>{blockedText(item)}</span>}
+                                {blockedText(item, project) && <span className={styles.blockedNote} title={`Blocked ${blockedText(item, project)}`}>{blockedText(item, project, true)}</span>}
                             </td>
                             <td className={styles.progressCell}>
                                 <span className={styles.progressMeta}>
@@ -415,9 +415,11 @@ export function ItemList({ project, active, setActive, onView, onOpen, onShare, 
 
 // ── one item ─────────────────────────────────────────────────────────────────
 
-// Everything about one item, for its own view (/jw-overlap?item=STA-12).
-export function ItemDetails({ project, item }) {
+// Everything about one item, for its own view (/jw-overlap?item=STA-12). With onView, the jobs it's
+// waiting on open theirs.
+export function ItemDetails({ project, item, onView }) {
     const today = todayLocal()
+    const waits = waitingOn(item, project)
     const after = item.dependsOn.map((id) => project.items.find((i) => i.id === id)).filter(Boolean)
     const when = isOverdue(item, today) ? <span className={styles.overdueNote}>{overdueBy(item, today)}</span>
         : isToday(item, today) ? <span className={styles.todayNote}>Day {Math.min(daysBetween(item.start, today) + 1, daysBetween(item.start, item.end))} of {daysBetween(item.start, item.end)}</span>
@@ -438,8 +440,25 @@ export function ItemDetails({ project, item }) {
                 <div><dt>Owner{ownersOf(item).length === 1 ? '' : 's'}</dt><dd>{item.owner || <span className={styles.muted}>Nobody yet</span>}</dd></div>
                 <div><dt>Priority</dt><dd><PriorityTag value={item.priority} /></dd></div>
                 <div><dt>Effort</dt><dd>{item.effort ? <EffortTag value={item.effort} /> : <span className={styles.muted}>Not rated</span>}</dd></div>
-                {blockedText(item) && (
-                    <div className={styles.itemFactWide}><dt>Blocked</dt><dd className={styles.blockedFact}>{blockedText(item).replace(/^./, (c) => c.toUpperCase())}</dd></div>
+                {blockedText(item, project) && (
+                    <div className={styles.itemFactWide}>
+                        <dt>Blocked</dt>
+                        <dd className={styles.blockedFact}>
+                            {blockersOf(item).length > 0 && <span>By {blockersOf(item).join(', ')}</span>}
+                            {(waits.length > 0 || item.blockedReason) && (
+                                <span className={styles.waitList}>
+                                    Waiting for
+                                    {waits.map((w) => (
+                                        <button key={w.id} type="button" className={styles.waitJob} data-done={w.state === 'Done' || undefined}
+                                            onClick={onView ? () => onView(w.id) : undefined} disabled={!onView}>
+                                            <span className={styles.ticket}>{ticket(project, w)}</span> {w.name}{w.state === 'Done' && ' ✓'}
+                                        </button>
+                                    ))}
+                                    {item.blockedReason && <span>{item.blockedReason}</span>}
+                                </span>
+                            )}
+                        </dd>
+                    </div>
                 )}
                 <div className={styles.itemFactWide}><dt>Progress</dt><dd><Progress value={item.progress} label={`${item.name} progress`} colour={item.colour} /></dd></div>
                 {after.length > 0 && (

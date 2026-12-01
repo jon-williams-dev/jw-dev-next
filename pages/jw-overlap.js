@@ -3,7 +3,7 @@ import Image from 'next/image'
 import { Inter } from 'next/font/google'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
-    EFFORTS, EFFORT_HINTS, ITEM_STATES, ownerOrder, ownersOf, PRIORITIES, PROJECT_STATUSES,
+    EFFORTS, EFFORT_HINTS, ITEM_STATES, ownerOrder, ownersOf, projectKey, searchItems, PRIORITIES, PROJECT_STATUSES,
     backupOf, blankItem, blankProject, cleanKey, coloured, dailyUpdate, findTicket, fmtRange, followsDates, fullUrl, isDate, itemMessage,
     lateDependencies, numbered, paced, parseTags, projectProgress, readBackup, sampleProject, shortName, ticket, timeProgress, toMs, validateItem, validateProject, widenedFor, withProgress, withState,
 } from '../lib/overlap'
@@ -167,7 +167,8 @@ export default function OverlapPage() {
     const moveItem = (item) => saveItem(item, `“${item.name}” now ${fmtRange(item.start, item.end)}`)
 
     const deleteItem = (item) => {
-        const items = project.items.filter((i) => i.id !== item.id).map((i) => ({ ...i, dependsOn: i.dependsOn.filter((d) => d !== item.id) }))
+        const items = project.items.filter((i) => i.id !== item.id)
+            .map((i) => ({ ...i, dependsOn: i.dependsOn.filter((d) => d !== item.id), ...(i.blockedOn ? { blockedOn: i.blockedOn.filter((d) => d !== item.id) } : {}) }))
         commit(withProject({ ...project, items }), `Deleted “${item.name}”`)
         setEditingItem(null)
         setActive(null)
@@ -313,7 +314,7 @@ export default function OverlapPage() {
             {sharing && project && <DailyUpdateDialog project={project} onClose={() => setSharing(false)} />}
 
             {viewed && (
-                <ItemDialog project={project} item={viewed} onClose={() => setViewing(null)}
+                <ItemDialog project={project} item={viewed} onClose={() => setViewing(null)} onView={setViewing}
                     onEdit={() => { setViewing(null); setEditingItem(viewed) }} />
             )}
 
@@ -388,7 +389,7 @@ function KeyDialog({ rejected, onSubmit, onClose }) {
 // ── one item ─────────────────────────────────────────────────────────────────
 
 // An item's own view, with its link to send: WhatsApp, the share sheet, or copied.
-function ItemDialog({ project, item, onClose, onEdit }) {
+function ItemDialog({ project, item, onClose, onEdit, onView }) {
     const ref = ticket(project, item)
     const url = itemUrl(ref)
     const text = itemMessage(project, item, todayLocal(), url)
@@ -406,7 +407,7 @@ function ItemDialog({ project, item, onClose, onEdit }) {
 
     return (
         <Modal title={ref || 'Item'} onClose={onClose}>
-            <ItemDetails project={project} item={item} />
+            <ItemDetails project={project} item={item} onView={onView} />
             <div className={styles.dialogActions}>
                 <button type="button" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
                 {canShare && <button type="button" onClick={share}>Share…</button>}
@@ -648,9 +649,10 @@ function ItemEditor({ item, project, isNew, onSave, onDelete, onClose }) {
 
     const submit = (e) => {
         e.preventDefault()
-        const { blockedBy, blockedReason, ...rest } = fromDraft(draft)
-        // Who it's blocked by only means something while it's Blocked.
-        const next = rest.state === 'Blocked' ? { ...rest, blockedBy: people(blockedBy), blockedReason: (blockedReason || '').trim() } : rest
+        const { blockedBy, blockedReason, blockedOn, ...rest } = fromDraft(draft)
+        // What it's blocked by only means something while it's Blocked.
+        const next = rest.state === 'Blocked'
+            ? { ...rest, blockedBy: people(blockedBy), blockedReason: (blockedReason || '').trim(), blockedOn: blockedOn || [] } : rest
         const found = validateItem(next, project)
         setErrors(found)
         if (!Object.keys(found).length) onSave(next)
@@ -692,8 +694,14 @@ function ItemEditor({ item, project, isNew, onSave, onDelete, onClose }) {
                                     </>
                                 )}
                             </Field>
-                            <Field label="Waiting for" hint="What has to happen first">
-                                {(a) => <input {...a} value={draft.blockedReason || ''} onChange={set('blockedReason')} placeholder="e.g. the worktop order" />}
+                            <Field label="Waiting for" wide hint="What has to happen first, in words, and any jobs it’s waiting on">
+                                {(a) => (
+                                    <>
+                                        <input {...a} value={draft.blockedReason || ''} onChange={set('blockedReason')} placeholder="e.g. the worktop order" />
+                                        <JobPicker project={project} self={item.id} chosen={draft.blockedOn || []}
+                                            onChange={(blockedOn) => setDraft((d) => ({ ...d, blockedOn }))} />
+                                    </>
+                                )}
                             </Field>
                         </>
                     )}
@@ -735,6 +743,66 @@ function ItemEditor({ item, project, isNew, onSave, onDelete, onClose }) {
                 </div>
             </form>
         </Modal>
+    )
+}
+
+// Jobs picked by searching their reference or name: the chosen ones as chips (× takes one off),
+// matches in a list under the search box. ↑ ↓ move through them, Enter picks, Escape clears.
+function JobPicker({ project, self, chosen, onChange }) {
+    const [query, setQuery] = useState('')
+    const [at, setAt] = useState(0)
+    const listId = useId()
+    const picked = chosen.map((id) => project.items.find((i) => i.id === id)).filter(Boolean)
+    const matches = searchItems({ ...project, items: project.items.filter((i) => i.id !== self && !chosen.includes(i.id)) }, query)
+    const pick = (i) => {
+        onChange([...chosen, i.id])
+        setQuery('')
+        setAt(0)
+    }
+    const onKey = (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            if (matches.length) setAt((n) => (n + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length)
+        } else if (e.key === 'Enter') {
+            e.preventDefault() // not the form's submit
+            if (matches[at]) pick(matches[at])
+        } else if (e.key === 'Escape' && query) {
+            e.preventDefault()
+            e.stopPropagation() // not the dialog's close
+            setQuery('')
+        }
+    }
+    return (
+        <div className={styles.jobPicker}>
+            {picked.length > 0 && (
+                <ul className={styles.jobChips} aria-label="Jobs it’s waiting on">
+                    {picked.map((i) => (
+                        <li key={i.id}>
+                            <span className={styles.swatch} style={{ background: i.colour }} aria-hidden="true" />
+                            <span className={styles.ticket}>{ticket(project, i)}</span> {i.name}
+                            <button type="button" aria-label={`Not waiting on ${i.name}`} onClick={() => onChange(chosen.filter((id) => id !== i.id))}>×</button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <input type="search" value={query} placeholder={`Find a job it’s waiting on: ${projectKey(project)}-4 or a word from its name`} aria-label="Find a job it’s waiting on"
+                role="combobox" aria-expanded={matches.length > 0} aria-controls={listId} aria-autocomplete="list"
+                aria-activedescendant={matches[at] ? `${listId}-${matches[at].id}` : undefined}
+                onChange={(e) => { setQuery(e.target.value); setAt(0) }} onKeyDown={onKey} />
+            {query.trim() && (
+                <ul className={styles.jobMatches} id={listId} role="listbox">
+                    {matches.length ? matches.map((i, n) => (
+                        <li key={i.id} id={`${listId}-${i.id}`} role="option" aria-selected={n === at}
+                            onMouseDown={(e) => e.preventDefault()} onClick={() => pick(i)} onMouseEnter={() => setAt(n)}>
+                            <span className={styles.swatch} style={{ background: i.colour }} aria-hidden="true" />
+                            <span className={styles.ticket}>{ticket(project, i)}</span>
+                            <span className={styles.jobName}>{i.name}</span>
+                            <span className={styles.muted}>{i.state}</span>
+                        </li>
+                    )) : <li className={styles.muted}>No job matches “{query.trim()}”</li>}
+                </ul>
+            )}
+        </div>
     )
 }
 

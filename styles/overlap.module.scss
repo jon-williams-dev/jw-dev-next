@@ -1004,15 +1004,16 @@
 }
 
 .blockedNote {
-  display: block;
-  max-width: 11rem;
+  display: -webkit-box;
+  max-width: 12rem;
   margin-top: 0.2rem;
   overflow: hidden;
   color: var(--blocked);
   font-size: 0.8rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; // two lines at most, the rest on hover
 }
 
 .todayNote {
@@ -1387,6 +1388,89 @@
 .itemFactWide { grid-column: 1 / -1; }
 
 .blockedFact { color: var(--blocked) !important; font-weight: 600; }
+
+.waitList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.4rem;
+  margin-top: 0.2rem;
+}
+
+// A job it's waiting on, in the item view: opens that job.
+.waitJob {
+  min-height: 0 !important;
+  padding: 0.1rem 0.55rem !important;
+  border-radius: 999px !important;
+  gap: 0.35rem;
+  color: var(--text) !important;
+  font-size: 0.85rem;
+  font-weight: 500;
+
+  .ticket { color: var(--muted); }
+  &[data-done] { color: var(--muted) !important; text-decoration: line-through; }
+  &:disabled { cursor: default; }
+}
+
+.jobPicker {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.jobChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg);
+    font-size: 0.85rem;
+  }
+
+  button {
+    width: 22px;
+    min-height: 22px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: none !important;
+    color: var(--muted);
+    font-size: 1rem !important;
+  }
+}
+
+.jobMatches {
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  list-style: none;
+  box-shadow: var(--shadow);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 7px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  li[aria-selected='true'] { background: var(--bg); }
+  .jobName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
 // ── toast ────────────────────────────────────────────────────────────────────
 

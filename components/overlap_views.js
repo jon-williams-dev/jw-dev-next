@@ -248,6 +248,20 @@ function EffortTag({ value }) {
     )
 }
 
+// The row buttons' icons: share (an arrow out of a box), edit (a pencil) and delete (a bin).
+const ACTION_PATHS = {
+    share: 'M8 1.5v8.5M4.8 4.5 8 1.5l3.2 3M5 7H3.5v7.5h9V7H11',
+    edit: 'M10.8 2.2l3 3L5.5 13.5l-3.6.6.6-3.6zM9.3 3.7l3 3',
+    delete: 'M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 10h6.6L12 4M6.8 6.5v5M9.2 6.5v5',
+}
+function ActionIcon({ name }) {
+    return (
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d={ACTION_PATHS[name]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    )
+}
+
 // Whether the item is going on today.
 const isToday = (item, today) => toMs(item.start) <= toMs(today) && toMs(today) <= toMs(item.end)
 
@@ -386,9 +400,9 @@ export function ItemList({ project, active, setActive, onView, onOpen, onShare, 
                             </td>
                             {onOpen && (
                                 <td className={styles.rowActions}>
-                                    {onShare && <button type="button" onClick={() => onShare(item)} aria-label={`Share ${item.name}`}>Share</button>}
-                                    <button type="button" onClick={() => onOpen(item)} aria-label={`Edit ${item.name}`}>Edit</button>
-                                    <button type="button" className={styles.danger} onClick={() => onDelete(item)} aria-label={`Delete ${item.name}`}>Delete</button>
+                                    {onShare && <button type="button" onClick={() => onShare(item)} aria-label={`Share ${item.name}`} title="Share"><ActionIcon name="share" /></button>}
+                                    <button type="button" onClick={() => onOpen(item)} aria-label={`Edit ${item.name}`} title="Edit"><ActionIcon name="edit" /></button>
+                                    <button type="button" className={styles.danger} onClick={() => onDelete(item)} aria-label={`Delete ${item.name}`} title="Delete"><ActionIcon name="delete" /></button>
                                 </td>
                             )}
                         </tr>

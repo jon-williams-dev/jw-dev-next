@@ -1178,10 +1178,14 @@
   white-space: nowrap;
 
   button {
+    width: 32px;
     min-height: 32px;
-    margin-left: 0.35rem;
-    padding: 0 0.6rem;
-    font-size: 0.85rem;
+    margin-left: 0.25rem;
+    padding: 0;
+    color: var(--muted);
+
+    &:hover { color: var(--text); }
+    &.danger:hover { color: var(--danger); }
   }
 }
 

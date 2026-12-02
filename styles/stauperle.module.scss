@@ -145,6 +145,21 @@ $vacuum: #b18cff;
 }
 
 // Home header: the way into the JW Overlap Chart timelines, as the logo's three circles.
+// Home header: the shopping list, just before Should I…?
+.shoppingButton {
+  color: #3ddc97;
+
+  &:hover,
+  &:focus {
+    color: #3ddc97;
+  }
+
+  svg {
+    width: 52%;
+    height: 52%;
+  }
+}
+
 .overlapButton {
   @extend .shouldButton;
   width: auto;

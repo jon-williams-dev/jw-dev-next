@@ -1,0 +1,780 @@
+// The family shopping list (/stauperle13/should/shopping), in the kiosk's look: dark, high contrast,
+// big touch targets for the hallway screen and for a thumb in the shop. The add field stays at the
+// top while the list scrolls under it.
+
+$bg: #0f1720;
+$surface: #1a2532;
+$surface-active: #24364a;
+$text: #f2f5f8;
+$muted: #8fa3b8;
+$accent: #3ddc97;
+$warn: #ffb020;
+$danger: #ff5c7a;
+$touch: 56px;
+
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 2vh, 1rem);
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+  padding-bottom: 5rem; // clear of the Undo bar
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: $surface-active transparent;
+
+  button {
+    font-family: inherit; // sizes are set on each kind of button
+    line-height: 1.2;
+    cursor: pointer;
+  }
+}
+
+// ── adding ──────────────────────────────────────────────────────────────────
+
+.addBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-bottom: 0.25rem;
+  background: $bg;
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.addInput,
+.addCategory,
+.editor input {
+  min-height: $touch + 8px;
+  border: 2px solid $surface-active;
+  border-radius: 16px;
+  background: $surface;
+  color: $text;
+  font: inherit;
+  font-size: clamp(1.15rem, 3.6vh, 1.5rem);
+
+  &:focus {
+    border-color: $accent;
+    outline: none;
+  }
+}
+
+.addInput {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0 1.1rem;
+
+  &::placeholder { color: $muted; }
+}
+
+.addCategory {
+  flex: 0 1 11rem;
+  padding: 0 0.9rem;
+  color: $muted;
+  font-size: clamp(1rem, 3vh, 1.2rem);
+}
+
+.addButton,
+.primary {
+  min-height: $touch + 8px;
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: 16px;
+  background: $accent;
+  color: $bg;
+  font-size: clamp(1.1rem, 3.4vh, 1.4rem) !important;
+  font-weight: 600;
+
+  &:disabled { opacity: 0.4; cursor: default; }
+  &:not(:disabled):active { transform: scale(0.97); }
+}
+
+// On a phone: the field across the whole width, the category and Add under it.
+@media (max-width: 560px) {
+  .addInput { flex-basis: 100%; }
+  .addCategory { flex: 1 1 0; }
+  .addButton { flex: 1 1 0; }
+}
+
+.notice {
+  margin: 0.5rem 0 0;
+  font-size: clamp(0.95rem, 2.8vh, 1.15rem);
+  font-weight: 600;
+
+  &[data-tone='warn'] { color: $warn; }
+  &[data-tone='error'] { color: $danger; }
+}
+
+.suggestions {
+  display: grid;
+  gap: 2px;
+  margin: 0.5rem 0 0;
+  padding: 0.35rem;
+  border-radius: 16px;
+  background: $surface;
+  list-style: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: $touch;
+    padding: 0 0.9rem;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: $text;
+    font-size: clamp(1.05rem, 3.2vh, 1.3rem);
+    text-align: left;
+
+    &:active { background: $surface-active; }
+    &:disabled { color: $muted; cursor: default; }
+  }
+
+  li[aria-selected='true'] button { background: $surface-active; }
+
+  small {
+    margin-left: auto;
+    color: $muted;
+    font-size: 0.8em;
+  }
+}
+
+.suggestionName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--cat);
+}
+
+// ── the list ────────────────────────────────────────────────────────────────
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.count {
+  margin-right: auto;
+  color: $muted;
+  font-size: clamp(1rem, 3vh, 1.2rem);
+  font-weight: 600;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: $surface;
+
+  button {
+    min-height: 48px;
+    padding: 0 1.1rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: $muted;
+    font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+
+    &[aria-pressed='true'] {
+      background: $text;
+      color: $bg;
+      font-weight: 600;
+    }
+  }
+}
+
+.routeButton {
+  min-height: 48px;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: $surface;
+  color: $text;
+  font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+
+  &[aria-pressed='true'] {
+    background: $accent;
+    color: $bg;
+    font-weight: 600;
+  }
+}
+
+.group h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0.4rem;
+  color: var(--cat);
+  font-size: clamp(1rem, 3vh, 1.2rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  span {
+    color: $muted;
+    font-weight: 500;
+  }
+}
+
+.list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: stretch;
+  border-radius: 16px;
+  background: $surface;
+  transition: background 0.3s;
+}
+
+.flash {
+  animation: flash 0.5s ease-in-out 3;
+}
+
+@keyframes flash {
+  50% { background: rgba($warn, 0.35); }
+}
+
+// A big round tick box: the whole left end of the row.
+.check {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(64px, 12vh, 84px);
+  min-height: clamp(60px, 11vh, 76px);
+  border: 0;
+  border-radius: 16px 0 0 16px;
+  background: none;
+
+  span {
+    width: clamp(30px, 6vh, 40px);
+    height: clamp(30px, 6vh, 40px);
+    border: 3px solid $muted;
+    border-radius: 50%;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  &:active span {
+    border-color: $accent;
+    background: rgba($accent, 0.35);
+  }
+}
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1.1rem 0.5rem 0.25rem;
+  border: 0;
+  border-radius: 0 16px 16px 0;
+  background: none;
+  color: $text;
+  font-size: clamp(1.2rem, 4vh, 1.6rem);
+  text-align: left;
+
+  > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    flex: none;
+    color: var(--cat);
+    font-size: 0.65em;
+    font-weight: 600;
+  }
+
+  &:active { background: $surface-active; }
+}
+
+.empty {
+  padding: 2rem 1rem;
+  border-radius: 20px;
+  background: $surface;
+  color: $muted;
+  font-size: clamp(1.05rem, 3.2vh, 1.3rem);
+  text-align: center;
+}
+
+// ── editing one ─────────────────────────────────────────────────────────────
+
+.editing { background: $surface-active; }
+
+.editor {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem;
+
+  input { padding: 0 1rem; }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  button {
+    min-height: 48px;
+    padding: 0 1rem;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: $surface;
+    color: $text;
+    font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+
+    &[aria-checked='true'] {
+      border-color: var(--cat);
+      background: $bg;
+      color: var(--cat);
+      font-weight: 600;
+    }
+  }
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button:not(.primary) {
+    min-height: $touch;
+    padding: 0 1.2rem;
+    border: 0;
+    border-radius: 14px;
+    background: $surface;
+    color: $text;
+    font-size: clamp(1rem, 3vh, 1.2rem);
+  }
+
+  .primary { min-height: $touch; }
+}
+
+.remove { color: $danger !important; }
+.spacer { flex: 1; }
+
+// ── the shop's order ────────────────────────────────────────────────────────
+
+.route {
+  p {
+    margin-bottom: 0.75rem;
+    color: $muted;
+    font-size: clamp(1rem, 3vh, 1.15rem);
+  }
+
+  ol {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.35rem 0.35rem 0.35rem 1rem;
+    border-radius: 16px;
+    background: $surface;
+  }
+
+  button {
+    width: $touch;
+    min-height: $touch;
+    border: 0;
+    border-radius: 12px;
+    background: $surface-active;
+    color: $text;
+    font-size: 1.4rem;
+
+    &:disabled { opacity: 0.25; cursor: default; }
+  }
+}
+
+.routeName {
+  flex: 1;
+  font-size: clamp(1.1rem, 3.4vh, 1.4rem);
+}
+
+// ── added before ────────────────────────────────────────────────────────────
+
+.history {
+  margin-top: 0.75rem;
+  border-top: 1px solid $surface-active;
+  padding-top: 0.5rem;
+}
+
+.historyToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: $touch;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: $muted;
+  font-size: clamp(1rem, 3vh, 1.2rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.previous {
+  display: grid;
+  gap: 0.6rem;
+
+  h3 {
+    color: $muted;
+    font-size: clamp(0.9rem, 2.6vh, 1rem);
+    font-weight: 500;
+  }
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button {
+    min-height: $touch;
+    padding: 0 1.1rem;
+    border: 0;
+    border-left: 4px solid var(--cat);
+    border-radius: 999px;
+    background: $surface;
+    color: $text;
+    font-size: clamp(1rem, 3vh, 1.2rem);
+
+    span { color: $accent; font-weight: 700; }
+    &:active { background: $surface-active; }
+  }
+}
+
+.allToggle {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $muted;
+  font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+  text-decoration: underline;
+}
+
+.allList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: $touch;
+    padding: 0.25rem 0 0.25rem 0.5rem;
+    border-bottom: 1px solid $surface;
+  }
+
+  button {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 12px;
+    background: $surface;
+    color: $text;
+    font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+  }
+}
+
+.allName {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(1.05rem, 3.2vh, 1.25rem);
+
+  small {
+    display: block;
+    color: $muted;
+    font-size: 0.75em;
+  }
+}
+
+.listed {
+  color: $muted;
+  font-size: 0.9rem;
+}
+
+.forget {
+  padding: 0 !important;
+  background: none !important;
+  color: $muted !important;
+  font-size: 1.5rem !important;
+}
+
+// ── Undo ────────────────────────────────────────────────────────────────────
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  border-radius: 999px;
+  background: $text;
+  color: $bg;
+  font-size: clamp(1.05rem, 3.2vh, 1.3rem);
+  font-weight: 500;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+  animation: toastIn 0.2s ease-out;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button {
+    flex: none;
+    min-height: 52px;
+    padding: 0 1.4rem;
+    border: 0;
+    border-radius: 999px;
+    background: $bg;
+    color: $text;
+    font: inherit;
+    font-weight: 600;
+  }
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, 1rem); }
+}
+
+// ── printing ────────────────────────────────────────────────────────────────
+
+.printButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: $surface;
+  color: $text;
+
+  svg { width: 24px; height: 24px; }
+  &:disabled { opacity: 0.35; cursor: default; }
+  &:not(:disabled):active { background: $surface-active; }
+}
+
+.printOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.printDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(100%, 34rem);
+  max-height: 100%;
+  padding: 1.1rem;
+  border-radius: 24px;
+  background: $bg;
+  color: $text;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  button { font-family: inherit; cursor: pointer; }
+}
+
+.printHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 { font-size: clamp(1.2rem, 3.6vh, 1.5rem); font-weight: 600; }
+}
+
+.printClose {
+  width: $touch;
+  min-height: $touch;
+  border: 0;
+  border-radius: 50%;
+  background: $surface;
+  color: $text;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.printOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+// The paper on screen: white, the printer's width (shown a little bigger than life).
+.paperPreview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+  border-radius: 16px;
+  background: $surface;
+  overflow-y: auto;
+
+  .receipt {
+    zoom: 1.35;
+    padding: 4mm 0 6mm;
+    box-shadow: 0 0 0 3mm #fff, 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+}
+
+.printActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button:not(.primary) {
+    min-height: $touch;
+    padding: 0 1.2rem;
+    border: 0;
+    border-radius: 14px;
+    background: $surface;
+    color: $text;
+    font-size: clamp(1rem, 3vh, 1.15rem);
+  }
+
+  .primary { min-height: $touch; }
+}
+
+// The receipt itself: black on white, plain and bold enough for a thermal print head.
+.receipt {
+  width: var(--paper);
+  height: fit-content;
+  background: #fff;
+  color: #000;
+  font-family: "Helvetica Neue", helvetica, arial, sans-serif;
+  font-size: 11pt;
+  line-height: 1.3;
+
+  h1 {
+    margin: 0;
+    color: #000;
+    font-size: 15pt;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  h2 {
+    margin: 3.5mm 0 1mm;
+    padding-bottom: 0.5mm;
+    border-bottom: 0.3mm solid #000;
+    color: #000;
+    font-size: 10pt;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  ul { margin: 0; padding: 0; list-style: none; }
+
+  li {
+    display: flex;
+    gap: 2mm;
+    padding: 0.8mm 0;
+    font-weight: 600;
+    break-inside: avoid;
+
+    // A box to tick by hand.
+    &::before {
+      content: '';
+      flex: none;
+      width: 3.2mm;
+      height: 3.2mm;
+      margin-top: 0.6mm;
+      border: 0.4mm solid #000;
+      border-radius: 0.6mm;
+    }
+  }
+}
+
+.receiptDate {
+  margin: 0.5mm 0 1mm;
+  font-size: 9pt;
+  text-align: center;
+}
+
+.receiptCount {
+  margin-top: 3mm;
+  padding-top: 1mm;
+  border-top: 0.3mm dashed #000;
+  font-size: 9pt;
+  text-align: center;
+}
+
+// Only on paper: the receipt alone, with the page and the dialog left out.
+.printOnly { display: none; }
+
+@media print {
+  @page { margin: 0; }
+
+  :global(#__next):has(~ .printOnly) { display: none !important; }
+
+  .printOnly {
+    display: block;
+    padding: 2mm 0 6mm; // a little paper after the last line, before the cutter
+    background: #fff;
+
+    .receipt { margin: 0 auto; }
+  }
+}

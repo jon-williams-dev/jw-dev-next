@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import KioskLayout, { kioskFetch } from '../../components/kiosk_layout'
 import WeatherWidget from '../../components/weather_widget'
 import TakeToday from '../../components/take_today'
-import { CalendarIcon, CartIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
+import { CalendarIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
 import styles from '../../styles/stauperle.module.scss'
 
@@ -56,7 +56,6 @@ export default function Stauperle13() {
 
   return (
     <KioskLayout home actions={<>
-      <Link href="/stauperle13/should/shopping" className={`${styles.shouldButton} ${styles.shoppingButton}`} aria-label="Shopping list"><CartIcon /></Link>
       <Link href="/stauperle13/should" className={styles.shouldButton} aria-label="Should I…?"><QuestionIcon /></Link>
       <Link href="/stauperle13/overlap" className={styles.overlapButton} aria-label="Projects"><OverlapIcon /></Link>
     </>}>

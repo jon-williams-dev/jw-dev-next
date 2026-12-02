@@ -6,7 +6,9 @@ import { BeerIcon, CarIcon, CartIcon, ChevronIcon, CrispsIcon, JokeIcon, Motorbi
 import styles from '../../styles/stauperle.module.scss'
 
 // The family's shopping list (its own page), then the site's fun questions, each opening over the
-// kiosk with a Close button.
+// kiosk with a Close button. Every row has its own colour.
+const SHOPPING_COLOR = '#ff8a5c'
+
 const QUESTIONS = [
   { src: '/commute', title: 'Should I drive now?', sub: 'Live traffic to work and home', Icon: CarIcon, color: '#3ddc97' },
   { src: '/should/beer', title: 'Is it beer o’clock?', sub: 'Counting down to 12:00', Icon: BeerIcon, color: '#ffb020' },
@@ -23,7 +25,7 @@ export default function Should() {
       {open && <KioskOverlay title={open.title} src={open.src} onClose={() => setOpen(null)} />}
       <ul className={styles.shouldList}>
         <li>
-          <Link href="/stauperle13/should/shopping" className={styles.shouldItem} style={{ '--accent': '#3ddc97' }}>
+          <Link href="/stauperle13/should/shopping" className={styles.shouldItem} style={{ '--accent': SHOPPING_COLOR }}>
             <CartIcon className={styles.shouldIcon} />
             <span className={styles.shouldText}>
               <strong>Shopping list</strong>

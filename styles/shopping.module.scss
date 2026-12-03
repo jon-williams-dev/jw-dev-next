@@ -297,7 +297,7 @@ $touch: 56px;
   gap: 0.75rem;
   padding: 0.5rem 1.1rem 0.5rem 0.25rem;
   border: 0;
-  border-radius: 0 16px 16px 0;
+  border-radius: 0;
   background: none;
   color: $text;
   font-size: clamp(1.2rem, 4vh, 1.6rem);
@@ -317,6 +317,41 @@ $touch: 56px;
   }
 
   &:active { background: $surface-active; }
+}
+
+// How many: − 6× +, at the right end of the row. One is shown quietly, more stands out.
+.qty {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-right: 0.35rem;
+
+  button {
+    width: clamp(48px, 9vh, 60px);
+    height: clamp(48px, 9vh, 60px);
+    border: 0;
+    border-radius: 14px;
+    background: none;
+    color: $text;
+    font-size: clamp(1.5rem, 4.5vh, 1.9rem);
+    font-weight: 600;
+
+    &:active:not(:disabled) { background: $surface-active; }
+    &:disabled { color: rgba($muted, 0.35); cursor: default; }
+  }
+
+  output {
+    min-width: 2.6ch;
+    color: $muted;
+    font-size: clamp(1.05rem, 3.4vh, 1.35rem);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .qtyMore {
+    color: $accent;
+    font-weight: 700;
+  }
 }
 
 .empty {
@@ -734,6 +769,8 @@ $touch: 56px;
     padding: 0.8mm 0;
     font-weight: 600;
     break-inside: avoid;
+
+    b { flex: none; font-weight: 800; }
 
     // A box to tick by hand.
     &::before {

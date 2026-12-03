@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import KioskLayout, { kioskFetch, PairForm } from '../../../components/kiosk_layout'
 import { CartIcon, PrinterIcon } from '../../../components/kiosk_icons'
 import {
-    CATEGORIES, CATEGORY_COLOURS, OTHER, PAPERS, byAdded, cleanName, frequent, grouped, keyOf, onList, receiptSections, receiptText, routeOrder, suggestions,
+    CATEGORIES, CATEGORY_COLOURS, MAX_QTY, OTHER, PAPERS, byAdded, cleanName, cleanQty, frequent, grouped, keyOf, onList, receiptSections, receiptText, routeOrder, suggestions, withQty,
 } from '../../../lib/shopping'
 import kiosk from '../../../styles/stauperle.module.scss'
 import styles from '../../../styles/shopping.module.scss'
@@ -141,7 +141,7 @@ export default function Shopping() {
         const already = onList(items, clean)
         if (already) return pointAt(already, `${already.name} is already on the list`)
         const saved = history.find((h) => h.key === keyOf(clean))
-        const item = { id: `new-${Date.now()}`, name: saved?.name || clean, category: cat || saved?.category || OTHER, addedAt: new Date().toISOString() }
+        const item = { id: `new-${Date.now()}`, name: saved?.name || clean, category: cat || saved?.category || OTHER, addedAt: new Date().toISOString(), qty: 1 }
         setText('')
         setCategory('')
         setNotice(null)
@@ -162,7 +162,7 @@ export default function Shopping() {
     // Bought or removed: off the list at once, with Undo for a while.
     const takeOff = async (item, verb) => {
         setEditing(null)
-        setToast({ message: `${verb} ${item.name}`, undo: item, at: Date.now() })
+        setToast({ message: `${verb} ${withQty(item)}`, undo: item, at: Date.now() })
         const answer = await send((d) => ({ ...d, items: d.items.filter((i) => i.id !== item.id) }), 'DELETE', null, `?id=${encodeURIComponent(item.id)}`)
         if (!answer.ok) failed(answer)
     }
@@ -185,6 +185,14 @@ export default function Shopping() {
         const next = { ...item, name, category: changes.category }
         const answer = await send((d) => ({ ...d, items: d.items.map((i) => (i.id === item.id ? next : i)), history: remembered(d.history, next, 0) }),
             'PATCH', { id: item.id, name, category: changes.category })
+        if (!answer.ok) failed(answer)
+    }
+
+    // One more or one fewer: shows at once, each tap sent as the new number.
+    const setQty = async (item, qty) => {
+        const next = cleanQty(qty)
+        if (next === cleanQty(item.qty)) return
+        const answer = await send((d) => ({ ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, qty: next } : i)) }), 'PATCH', { id: item.id, qty: next })
         if (!answer.ok) failed(answer)
     }
 
@@ -245,6 +253,11 @@ export default function Shopping() {
                 <span>{item.name}</span>
                 {view === 'added' && <small style={{ '--cat': CATEGORY_COLOURS[item.category] }}>{item.category}</small>}
             </button>
+            <div className={styles.qty} role="group" aria-label={`How many ${item.name}`}>
+                <button type="button" onClick={() => setQty(item, cleanQty(item.qty) - 1)} disabled={cleanQty(item.qty) <= 1} aria-label={`One fewer ${item.name}`}>−</button>
+                <output className={cleanQty(item.qty) > 1 ? styles.qtyMore : ''} aria-live="polite">{cleanQty(item.qty)}×</output>
+                <button type="button" onClick={() => setQty(item, cleanQty(item.qty) + 1)} disabled={cleanQty(item.qty) >= MAX_QTY} aria-label={`One more ${item.name}`}>+</button>
+            </div>
         </li>
     )
 
@@ -419,7 +432,7 @@ function Receipt({ items, order, byAisle, paper, now }) {
             {receiptSections(items, order, byAisle).map((s) => (
                 <section key={s.title || 'all'}>
                     {s.title && <h2>{s.title}</h2>}
-                    <ul>{s.items.map((i) => <li key={i.id}>{i.name}</li>)}</ul>
+                    <ul>{s.items.map((i) => <li key={i.id}>{cleanQty(i.qty) > 1 && <b>{cleanQty(i.qty)}×</b>}{i.name}</li>)}</ul>
                 </section>
             ))}
             <p className={styles.receiptCount}>{items.length} item{items.length === 1 ? '' : 's'}</p>

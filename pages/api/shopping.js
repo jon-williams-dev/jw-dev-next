@@ -10,18 +10,18 @@
 // the spaces around them, so the list never has the same thing twice.
 //
 //   GET                                     { items, history, order }
-//   POST   { name, category? }              add (category from history, else Other):
+//   POST   { name, category?, qty? }        add (category from history, else Other; 1 of it):
 //                                           { item }, or 409 { code: 'duplicate', item }
 //   POST   { name, category, id, addedAt,   put back one just bought or removed (Undo), as it was
-//            restore: true }
-//   PATCH  { id, name?, category? }         change one, and remember its category for next time
+//            qty, restore: true }
+//   PATCH  { id, name?, category?, qty? }   change one, and remember its category for next time
 //   DELETE ?id=…                            take one off (bought or removed): { item }
 //   DELETE ?history=<name>                  forget a name from the history
 //   PUT    { order }                        save the route through the shop
 import { randomUUID } from 'crypto'
 import { database } from '../../lib/db'
 import { kioskPaired } from '../../lib/kiosk_auth'
-import { cleanCategory, cleanName, keyOf, routeOrder } from '../../lib/shopping'
+import { cleanCategory, cleanName, cleanQty, keyOf, routeOrder } from '../../lib/shopping'
 
 export const config = { regions: ['fra1'] }
 
@@ -31,7 +31,8 @@ const SCHEMA = [
         name TEXT NOT NULL,
         key TEXT NOT NULL UNIQUE,
         category TEXT NOT NULL,
-        added_at TEXT NOT NULL
+        added_at TEXT NOT NULL,
+        qty INTEGER NOT NULL DEFAULT 1
     )`,
     `CREATE TABLE IF NOT EXISTS shopping_history (
         key TEXT PRIMARY KEY,
@@ -46,15 +47,24 @@ const SCHEMA = [
     )`,
 ]
 
-let ready = null
-const schema = () => (ready ??= database().batch(SCHEMA, 'write').catch((err) => { ready = null; throw err }))
+// Lists from before quantities get the column, every item 1 of it. Another server instance may add
+// it at the same moment, which is fine.
+async function addQty() {
+    const columns = (await database().execute('PRAGMA table_info(shopping_items)')).rows.map((r) => r.name)
+    if (columns.includes('qty')) return
+    await database().execute('ALTER TABLE shopping_items ADD COLUMN qty INTEGER NOT NULL DEFAULT 1')
+        .catch((err) => { if (!/duplicate column/i.test(err.message)) throw err })
+}
 
-const item = (r) => ({ id: r.id, name: r.name, category: r.category, addedAt: r.added_at })
+let ready = null
+const schema = () => (ready ??= database().batch(SCHEMA, 'write').then(addQty).catch((err) => { ready = null; throw err }))
+
+const item = (r) => ({ id: r.id, name: r.name, category: r.category, addedAt: r.added_at, qty: cleanQty(r.qty) })
 const DATE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/
 
 async function everything() {
     const [items, history, settings] = await database().batch([
-        'SELECT id, name, category, added_at FROM shopping_items ORDER BY added_at',
+        'SELECT id, name, category, added_at, qty FROM shopping_items ORDER BY added_at',
         'SELECT key, name, category, count, last_added FROM shopping_history ORDER BY name',
         'SELECT category_order FROM shopping_settings WHERE id = 1',
     ], 'read')
@@ -65,8 +75,8 @@ async function everything() {
     }
 }
 
-const byKey = async (key) => (await database().execute({ sql: 'SELECT id, name, category, added_at FROM shopping_items WHERE key = ?', args: [key] })).rows[0]
-const byId = async (id) => (await database().execute({ sql: 'SELECT id, name, category, added_at FROM shopping_items WHERE id = ?', args: [String(id)] })).rows[0]
+const byKey = async (key) => (await database().execute({ sql: 'SELECT id, name, category, added_at, qty FROM shopping_items WHERE key = ?', args: [key] })).rows[0]
+const byId = async (id) => (await database().execute({ sql: 'SELECT id, name, category, added_at, qty FROM shopping_items WHERE id = ?', args: [String(id)] })).rows[0]
 
 // Remembers a name with its category; `times` more adds (0 when only the category changed).
 const remember = (name, category, at, times) => ({
@@ -91,16 +101,17 @@ async function add(req, res) {
     const now = new Date().toISOString()
     const id = restore && typeof req.body.id === 'string' ? req.body.id.slice(0, 64) : randomUUID()
     const addedAt = restore && DATE.test(req.body.addedAt || '') ? req.body.addedAt : now
+    const qty = cleanQty(req.body?.qty)
     // The key is unique, so two devices adding the same thing at once still make one.
     const [inserted] = await database().batch([
-        { sql: 'INSERT INTO shopping_items (id, name, key, category, added_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', args: [id, name, key, category, addedAt] },
+        { sql: 'INSERT INTO shopping_items (id, name, key, category, added_at, qty) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', args: [id, name, key, category, addedAt, qty] },
         remember(name, category, now, restore ? 0 : 1),
     ], 'write')
     if (!inserted.rowsAffected) {
         const other = await byKey(key)
         return res.status(409).json({ code: 'duplicate', error: `${name} is already on the list`, item: other && item(other) })
     }
-    return res.status(201).json({ item: { id, name, category, addedAt } })
+    return res.status(201).json({ item: { id, name, category, addedAt, qty } })
 }
 
 async function change(req, res) {
@@ -109,14 +120,15 @@ async function change(req, res) {
     const name = req.body.name === undefined ? found.name : cleanName(req.body.name)
     if (!name) return res.status(400).json({ error: 'An item needs a name' })
     const category = req.body.category === undefined ? found.category : cleanCategory(req.body.category)
+    const qty = req.body.qty === undefined ? cleanQty(found.qty) : cleanQty(req.body.qty)
     const key = keyOf(name)
     const clash = await byKey(key)
     if (clash && clash.id !== found.id) return res.status(409).json({ code: 'duplicate', error: `${clash.name} is already on the list`, item: item(clash) })
     await database().batch([
-        { sql: 'UPDATE shopping_items SET name = ?, key = ?, category = ? WHERE id = ?', args: [name, key, category, found.id] },
+        { sql: 'UPDATE shopping_items SET name = ?, key = ?, category = ?, qty = ? WHERE id = ?', args: [name, key, category, qty, found.id] },
         remember(name, category, new Date().toISOString(), 0),
     ], 'write')
-    return res.status(200).json({ item: { id: found.id, name, category, addedAt: found.added_at } })
+    return res.status(200).json({ item: { id: found.id, name, category, addedAt: found.added_at, qty } })
 }
 
 async function remove(req, res) {

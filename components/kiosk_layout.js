@@ -49,15 +49,26 @@ export const isKioskMode = () => deviceSetting('kiosk') === '1'
 // The on-screen keyboard: on the hallway screen, and on any other screen with no keyboard of its
 // own, i.e. the Pi (Linux on ARM) or a touchscreen that isn't a phone or tablet (those bring
 // their own). ?keyboard=1 or ?keyboard=0 settles it for a device either way.
-export function wantsKeyboard() {
+//
+// Chromium's user agent says "Linux x86_64" on every Linux machine, the Pi too, so the Pi is
+// recognised from navigator.platform and, failing that, the architecture Chromium reports when
+// asked (which takes a moment: hence a promise).
+export async function wantsKeyboard() {
   const setting = deviceSetting('keyboard')
   if (setting === '1' || setting === '0') return setting === '1'
   if (isKioskMode()) return true
   const ua = navigator.userAgent
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false
-  const pi = /Linux (aarch64|armv\d)/i.test(ua) || /Raspbian/i.test(ua)
-  const touchOnly = matchMedia('(any-pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
-  return pi || touchOnly
+  const linux = /Linux/i.test(ua) && !/CrOS/i.test(ua)
+  if (linux && /arm|aarch/i.test(`${navigator.platform} ${ua}`)) return true
+  if (matchMedia('(any-pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return true
+  if (linux && navigator.userAgentData?.getHighEntropyValues) {
+    try {
+      const { architecture } = await navigator.userAgentData.getHighEntropyValues(['architecture'])
+      return architecture === 'arm'
+    } catch { }
+  }
+  return false
 }
 
 export function kioskFetch(url, options = {}) {
@@ -222,7 +233,7 @@ export default function KioskLayout({ title, children, home, actions }) {
   useEffect(() => {
     kioskKey()
     setKioskMode(isKioskMode())
-    setKeyboard(wantsKeyboard())
+    wantsKeyboard().then(setKeyboard)
   }, [])
 
   useEffect(() => {

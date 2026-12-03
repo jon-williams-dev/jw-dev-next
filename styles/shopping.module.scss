@@ -457,7 +457,58 @@ $touch: 56px;
 
 .routeName {
   flex: 1;
+  min-width: 0;
   font-size: clamp(1.1rem, 3.4vh, 1.4rem);
+
+  small {
+    display: block;
+    margin-top: 0.1rem;
+    color: $muted;
+    font-size: 0.7em;
+  }
+}
+
+// "Pantry is for things like pasta, rice…": under the add field once a category is picked, and
+// in the editor, so it's clear the right one is chosen.
+.categoryHint {
+  margin: 0.5rem 0 0;
+  color: $muted;
+  font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+
+  b { color: var(--cat); font-weight: 600; }
+}
+
+// What goes where: every category with typical things, in its colour.
+.guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.7rem 0.9rem 0.8rem;
+    border-left: 4px solid var(--cat);
+    border-radius: 12px;
+    background: $surface;
+  }
+
+  h3 {
+    margin: 0 0 0.2rem;
+    color: var(--cat);
+    font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: 0;
+    color: $text;
+    font-size: clamp(0.95rem, 2.8vh, 1.1rem);
+    line-height: 1.35;
+  }
 }
 
 // ── added before ────────────────────────────────────────────────────────────

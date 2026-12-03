@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import KioskLayout, { kioskFetch, PairForm } from '../../../components/kiosk_layout'
 import { CartIcon, PrinterIcon } from '../../../components/kiosk_icons'
 import {
-    CATEGORIES, CATEGORY_COLOURS, MAX_QTY, OTHER, PAPERS, byAdded, cleanName, cleanQty, frequent, grouped, keyOf, onList, receiptSections, receiptText, routeOrder, suggestions, withQty,
+    CATEGORIES, CATEGORY_COLOURS, CATEGORY_EXAMPLES, MAX_QTY, OTHER, PAPERS, byAdded, cleanName, cleanQty, frequent, grouped, keyOf, onList, receiptSections, receiptText, routeOrder, suggestions, withQty, examplesOf,
 } from '../../../lib/shopping'
 import kiosk from '../../../styles/stauperle.module.scss'
 import styles from '../../../styles/shopping.module.scss'
@@ -18,6 +18,7 @@ const UNDO_MS = 8 * 1000
 const FLASH_MS = 1600
 const VIEW_STORAGE = 'stauperle13:shopping-view' // grouped or as added, per device
 const HISTORY_STORAGE = 'stauperle13:shopping-history' // the Previously added section open or closed
+const GUIDE_STORAGE = 'stauperle13:shopping-guide' // the What goes where section open or closed
 const PAPER_STORAGE = 'stauperle13:printer-paper' // 58 or 80 (mm), per device: the printer is attached to one
 const DEFAULT_PAPER = 80 // the family's printer (MUNBYN P072, 80 mm with a cutter)
 
@@ -89,6 +90,7 @@ export default function Shopping() {
     const [view, setViewRaw] = useState('grouped')
     const [routing, setRouting] = useState(false) // reordering the categories
     const [showHistory, setShowHistoryRaw] = useState(true)
+    const [showGuide, setShowGuideRaw] = useState(false)
     const [picked, setPicked] = useState(0) // highlighted suggestion
     const [printing, setPrinting] = useState(false) // the print preview
     const input = useRef(null)
@@ -98,8 +100,13 @@ export default function Shopping() {
         try {
             setViewRaw(localStorage.getItem(VIEW_STORAGE) === 'added' ? 'added' : 'grouped')
             setShowHistoryRaw(localStorage.getItem(HISTORY_STORAGE) !== 'closed')
+            setShowGuideRaw(localStorage.getItem(GUIDE_STORAGE) === 'open')
         } catch { }
     }, [])
+    const setShowGuide = (open) => {
+        setShowGuideRaw(open)
+        try { localStorage.setItem(GUIDE_STORAGE, open ? 'open' : 'closed') } catch { }
+    }
     const setShowHistory = (open) => {
         setShowHistoryRaw(open)
         try { localStorage.setItem(HISTORY_STORAGE, open ? 'open' : 'closed') } catch { }
@@ -276,6 +283,9 @@ export default function Shopping() {
                         </select>
                         <button type="submit" className={styles.addButton} disabled={!text.trim()} aria-label="Add"><span className={styles.long}>Add</span><span className={styles.short} aria-hidden="true">+</span></button>
                     </div>
+                    {category && text.trim() && !typedDuplicate && !notice && (
+                        <p className={styles.categoryHint} style={{ '--cat': CATEGORY_COLOURS[category] }}><b>{category}</b> is for things like {examplesOf(category, 5)}</p>
+                    )}
                     {typedDuplicate && !notice && <p className={styles.notice} data-tone="warn">{typedDuplicate.name} is already on the list</p>}
                     {notice && <p className={styles.notice} data-tone={notice.tone} role="status">{notice.message}</p>}
                     {hints.length > 0 && (
@@ -317,7 +327,7 @@ export default function Shopping() {
                             {routeOrder(data.order).map((c, n, all) => (
                                 <li key={c}>
                                     <span className={styles.dot} style={{ '--cat': CATEGORY_COLOURS[c] }} aria-hidden="true" />
-                                    <span className={styles.routeName}>{c}</span>
+                                    <span className={styles.routeName}>{c}<small>{examplesOf(c)}</small></span>
                                     <button type="button" onClick={() => move(n, -1)} disabled={n === 0} aria-label={`Move ${c} earlier`}>↑</button>
                                     <button type="button" onClick={() => move(n, 1)} disabled={n === all.length - 1} aria-label={`Move ${c} later`}>↓</button>
                                 </li>
@@ -336,6 +346,14 @@ export default function Shopping() {
                 ) : (
                     <ul className={styles.list}>{byAdded(items).map(row)}</ul>
                 )}
+
+                <section className={styles.history}>
+                    <button type="button" className={styles.historyToggle} aria-expanded={showGuide} onClick={() => setShowGuide(!showGuide)}>
+                        <span>What goes where</span>
+                        <span aria-hidden="true">{showGuide ? '▾' : '▸'}</span>
+                    </button>
+                    {showGuide && <CategoryGuide />}
+                </section>
 
                 {history.length > 0 && (
                     <section className={styles.history}>
@@ -453,6 +471,7 @@ function ItemEditor({ item, onSave, onRemove, onCancel }) {
                         <button key={c} type="button" role="radio" aria-checked={category === c} style={{ '--cat': CATEGORY_COLOURS[c] }} onClick={() => setCategory(c)}>{c}</button>
                     ))}
                 </div>
+                <p className={styles.categoryHint} style={{ '--cat': CATEGORY_COLOURS[category] }}><b>{category}</b> is for things like {examplesOf(category, 6)}</p>
                 <div className={styles.editorActions}>
                     <button type="button" className={styles.remove} onClick={onRemove}>Remove</button>
                     <span className={styles.spacer} />
@@ -461,6 +480,20 @@ function ItemEditor({ item, onSave, onRemove, onCancel }) {
                 </div>
             </form>
         </li>
+    )
+}
+
+// Every category with what typically goes in it, in the same colours as the list.
+function CategoryGuide() {
+    return (
+        <ul className={styles.guide}>
+            {CATEGORIES.map((c) => (
+                <li key={c} style={{ '--cat': CATEGORY_COLOURS[c] }}>
+                    <h3>{c}</h3>
+                    <p>{CATEGORY_EXAMPLES[c].join(', ')}</p>
+                </li>
+            ))}
+        </ul>
     )
 }
 

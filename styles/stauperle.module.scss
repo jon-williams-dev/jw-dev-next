@@ -1119,6 +1119,40 @@ $grid: $calendar;
 
 // Desktop / phone browsers: stack panels in narrow windows and let the page scroll.
 
+// A phone: one slim header line (Home, the page's name, the time) instead of the wall's big
+// clock, so the page itself gets the screen.
+@media (max-width: 560px) {
+  .header {
+    gap: 0.75rem;
+    padding: 0.6rem 1rem;
+  }
+
+  // Inner pages: Home, the name and the time all on one line. (Home keeps its own header.)
+  .header:has(.back) { flex-wrap: nowrap; }
+
+  .back {
+    flex: none;
+    min-height: 44px;
+    padding: 0 1rem 0 0.75rem;
+    font-size: 1.05rem;
+  }
+
+  .pageTitle {
+    order: 0 !important;
+    flex: 1 1 auto !important;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .time { font-size: 1.35rem; }
+  .date { display: none; }
+
+  .main { padding: 0 1rem 1rem; }
+}
+
 @media (max-width: 720px) {
   .main {
     overflow-y: auto;

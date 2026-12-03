@@ -98,12 +98,8 @@ $touch: 56px;
   &:not(:disabled):active { transform: scale(0.97); }
 }
 
-// On a phone: the field across the whole width, the category and Add under it.
-@media (max-width: 560px) {
-  .addInput { flex-basis: 100%; }
-  .addCategory { flex: 1 1 0; }
-  .addButton { flex: 1 1 0; }
-}
+// Words with a shorter form for a phone (see the end of this file).
+.short { display: none; }
 
 .notice {
   margin: 0.5rem 0 0;
@@ -797,6 +793,135 @@ $touch: 56px;
   border-top: 0.3mm dashed #000;
   font-size: 9pt;
   text-align: center;
+}
+
+// ── on a phone ──────────────────────────────────────────────────────────────
+// A narrow screen (a phone in the shop, or a narrow window) gets the same list made to fit a
+// thumb rather than a wall: sizes in rem instead of following the screen's height, the field and
+// a round + on one line (the category only once something's typed), and shorter words so the
+// toolbar stays on one line.
+
+@media (max-width: 560px) {
+  .page {
+    gap: 0.6rem;
+    padding-bottom: 6rem;
+  }
+
+  .long { display: none; }
+  .short { display: inline; }
+
+  .addBar { padding-top: 0.15rem; }
+
+  .addRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 52px;
+    gap: 0.45rem;
+  }
+
+  .addInput,
+  .addCategory,
+  .editor input {
+    min-height: 52px;
+    border-radius: 14px;
+    font-size: 1.1rem;
+  }
+
+  .addInput { padding: 0 0.9rem; }
+
+  // The category is a choice for something being typed; until then the field gets the room.
+  .addCategory {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 1rem;
+  }
+
+  .addBar:not([data-typing]) .addCategory { display: none; }
+
+  .addButton {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 52px;
+    padding: 0;
+    border-radius: 14px;
+    font-size: 1.8rem !important;
+    line-height: 1;
+  }
+
+  .notice { font-size: 0.95rem; }
+
+  .toolbar {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+
+  .count {
+    min-width: 0;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
+  .segmented button,
+  .routeButton {
+    min-height: 42px;
+    padding: 0 0.8rem;
+    font-size: 0.95rem;
+  }
+
+  .routeButton { flex: none; }
+
+  .printButton {
+    flex: none;
+    width: 42px;
+    min-height: 42px;
+  }
+
+  .group h2 {
+    margin: 0.2rem 0 0.3rem;
+    font-size: 0.95rem;
+  }
+
+  .list { gap: 0.35rem; }
+
+  .item { border-radius: 14px; }
+
+  .check {
+    width: 52px;
+    min-height: 54px;
+    border-radius: 14px 0 0 14px;
+
+    span {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
+  .itemName {
+    gap: 0.5rem;
+    padding: 0.45rem 0.25rem 0.45rem 0;
+    font-size: 1.15rem;
+
+    small { font-size: 0.75rem; }
+  }
+
+  .qty {
+    padding-right: 0.15rem;
+
+    button {
+      width: 42px;
+      height: 46px;
+      font-size: 1.5rem;
+    }
+
+    output {
+      min-width: 2.4ch;
+      font-size: 1rem;
+    }
+  }
+
+  .empty {
+    padding: 1.5rem 1rem;
+    font-size: 1rem;
+  }
 }
 
 // Only on paper: the receipt alone, with the page and the dialog left out.

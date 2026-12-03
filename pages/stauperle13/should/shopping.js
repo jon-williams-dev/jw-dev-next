@@ -264,7 +264,7 @@ export default function Shopping() {
     return (
         <KioskLayout title="Shopping">
             <div className={styles.page}>
-                <form className={styles.addBar} onSubmit={submit} autoComplete="off">
+                <form className={styles.addBar} onSubmit={submit} autoComplete="off" data-typing={text.trim() ? '' : undefined}>
                     <div className={styles.addRow}>
                         <input ref={input} className={styles.addInput} value={text} placeholder="Add an item…" aria-label="Add an item" enterKeyHint="done"
                             role="combobox" aria-expanded={hints.length > 0} aria-controls={listId} aria-autocomplete="list"
@@ -274,7 +274,7 @@ export default function Shopping() {
                             <option value="">Category</option>
                             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
                         </select>
-                        <button type="submit" className={styles.addButton} disabled={!text.trim()}>Add</button>
+                        <button type="submit" className={styles.addButton} disabled={!text.trim()} aria-label="Add"><span className={styles.long}>Add</span><span className={styles.short} aria-hidden="true">+</span></button>
                     </div>
                     {typedDuplicate && !notice && <p className={styles.notice} data-tone="warn">{typedDuplicate.name} is already on the list</p>}
                     {notice && <p className={styles.notice} data-tone={notice.tone} role="status">{notice.message}</p>}
@@ -297,12 +297,12 @@ export default function Shopping() {
                 <div className={styles.toolbar}>
                     <span className={styles.count}>{items.length ? `${items.length} to buy` : 'Nothing to buy'}</span>
                     <div className={styles.segmented} role="group" aria-label="Show the list">
-                        <button type="button" aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}>By aisle</button>
-                        <button type="button" aria-pressed={view === 'added'} onClick={() => setView('added')}>As added</button>
+                        <button type="button" aria-pressed={view === 'grouped'} onClick={() => setView('grouped')}><span className={styles.long}>By aisle</span><span className={styles.short}>Aisle</span></button>
+                        <button type="button" aria-pressed={view === 'added'} onClick={() => setView('added')}><span className={styles.long}>As added</span><span className={styles.short}>Added</span></button>
                     </div>
                     {view === 'grouped' && (
                         <button type="button" className={styles.routeButton} aria-pressed={routing} onClick={() => setRouting(!routing)}>
-                            {routing ? 'Done' : 'Shop order'}
+                            {routing ? 'Done' : <><span className={styles.long}>Shop order</span><span className={styles.short}>Order</span></>}
                         </button>
                     )}
                     <button type="button" className={styles.printButton} onClick={() => setPrinting(true)} disabled={!items.length} aria-label="Print the list" title="Print the list">

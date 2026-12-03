@@ -11,11 +11,16 @@ import { kioskPaired } from '../../lib/kiosk_auth'
 
 const TIMEOUT_MS = 60 * 1000
 
-const python = () => process.env.ROBOROCK_PYTHON || path.join(process.cwd(), '.venv-roborock', 'bin', 'python')
+// Paths put together at run time, where the build can't see them: given a path it can work out,
+// the build follows it to bundle what's there, and the venv's python is a link out of the project
+// (to the system's), which stops the build altogether.
+const local = (...parts) => [process.cwd(), ...parts].join(path.sep)
+const python = () => process.env.ROBOROCK_PYTHON || local('.venv-roborock', 'bin', 'python')
+const script = () => local('scripts', 'roborock_start.py')
 
 function run() {
   return new Promise((resolve) => {
-    execFile(python(), ['-I', path.join(process.cwd(), 'scripts', 'roborock_start.py'), 'start'], { timeout: TIMEOUT_MS }, (err, stdout) => {
+    execFile(python(), ['-I', script(), 'start'], { timeout: TIMEOUT_MS }, (err, stdout) => {
       try {
         resolve(JSON.parse(stdout.trim().split('\n').pop()))
       } catch {

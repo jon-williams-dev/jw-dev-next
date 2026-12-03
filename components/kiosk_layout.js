@@ -46,6 +46,20 @@ export const setKioskKey = (key) => setDeviceSetting('key', key.trim())
 // is only for the hallway screen: open it once with ?kiosk=1. ?kiosk=0 turns it off.
 export const isKioskMode = () => deviceSetting('kiosk') === '1'
 
+// The on-screen keyboard: on the hallway screen, and on any other screen with no keyboard of its
+// own, i.e. the Pi (Linux on ARM) or a touchscreen that isn't a phone or tablet (those bring
+// their own). ?keyboard=1 or ?keyboard=0 settles it for a device either way.
+export function wantsKeyboard() {
+  const setting = deviceSetting('keyboard')
+  if (setting === '1' || setting === '0') return setting === '1'
+  if (isKioskMode()) return true
+  const ua = navigator.userAgent
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false
+  const pi = /Linux (aarch64|armv\d)/i.test(ua) || /Raspbian/i.test(ua)
+  const touchOnly = matchMedia('(any-pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+  return pi || touchOnly
+}
+
 export function kioskFetch(url, options = {}) {
   const key = kioskKey()
   return fetch(url, { ...options, headers: { ...options.headers, ...(key ? { 'x-kiosk-key': key } : {}) } })
@@ -203,10 +217,12 @@ function Clock() {
 export default function KioskLayout({ title, children, home, actions }) {
   const router = useRouter()
   const [kioskMode, setKioskMode] = useState(false)
+  const [keyboard, setKeyboard] = useState(false)
 
   useEffect(() => {
     kioskKey()
     setKioskMode(isKioskMode())
+    setKeyboard(wantsKeyboard())
   }, [])
 
   useEffect(() => {
@@ -259,7 +275,7 @@ export default function KioskLayout({ title, children, home, actions }) {
       </header>
 
       <main className={styles.main}>{children}</main>
-      {kioskMode && <KioskKeyboard />}
+      {keyboard && <KioskKeyboard />}
     </div>
   )
 }

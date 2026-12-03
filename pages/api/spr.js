@@ -1,10 +1,9 @@
 // 90-day fitness plan for /spr, stored in Turso (hosted SQLite / libSQL).
 //
-//   TURSO_DATABASE_URL="libsql://spr-you.turso.io"  added by Vercel's Turso integration
-//   TURSO_AUTH_TOKEN="..."
+//   JW_DATABASE_URL, JW_DATABASE_TOKEN   the database (see lib/db.js)
 //   SPR_KEY="some-long-random-string"  the owner's key (user 1, who can add people)
 //
-// Without TURSO_DATABASE_URL, development uses a local SQLite file (.data/spr.db). Tables are
+// Without a database URL, development uses a local SQLite file (.data/spr.db). Tables are
 // created on first use.
 //
 // Everyone signs in with a personal key (x-spr-key header); the page picks it up once from

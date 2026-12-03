@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { PowerIcon } from './kiosk_icons'
+import KioskKeyboard from './kiosk_keyboard'
 import styles from '../styles/stauperle.module.scss'
 
 export const KIOSK_HOME = '/stauperle13'
@@ -258,6 +259,7 @@ export default function KioskLayout({ title, children, home, actions }) {
       </header>
 
       <main className={styles.main}>{children}</main>
+      {kioskMode && <KioskKeyboard />}
     </div>
   )
 }

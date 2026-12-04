@@ -70,7 +70,7 @@ $phone: 719px;
   flex: none;
   min-height: 44px;
   padding: 0 1.1rem;
-  margin-left: auto;
+  margin-left: clamp(0.5rem, 2vw, 1.5rem); // after the clock, like the home screen's buttons
   border: 1px solid $surface-active;
   border-radius: 999px;
   background: $surface;

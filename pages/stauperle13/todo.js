@@ -149,13 +149,17 @@ export default function Todo() {
                     <>
                         <DayPicker today={today} day={shown} onDay={setDay} />
                         <nav className={styles.kidChips} aria-label="Whose list">
-                            {data.kids.map((k) => (
-                                <button key={k.id} type="button" style={{ '--kid': k.colour }} aria-pressed={k.id === kid}
-                                    className={`${styles.kidChip} ${k.id === kid ? styles.kidChipOn : ''}`} onClick={() => setKid(k.id)}>
-                                    {k.name}
-                                    <small>{dayList(data, shown, k.id).filter((i) => !i.done).length || '✓'}</small>
-                                </button>
-                            ))}
+                            {data.kids.map((k) => {
+                                const list = dayList(data, shown, k.id)
+                                const left = list.filter((i) => !i.done).length
+                                return (
+                                    <button key={k.id} type="button" style={{ '--kid': k.colour }} aria-pressed={k.id === kid}
+                                        className={`${styles.kidChip} ${k.id === kid ? styles.kidChipOn : ''}`} onClick={() => setKid(k.id)}>
+                                        {k.name}
+                                        {list.length > 0 && <small>{left || '✓'}</small>}
+                                    </button>
+                                )
+                            })}
                         </nav>
                         <div className={styles.board}>
                             {data.kids.map((k) => (

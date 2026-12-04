@@ -9,8 +9,14 @@
 // off keeps what the task was worth then, so later edits don't change screen time already earned.
 //
 //   GET  ?summary=1                     { today, left, total }  (for the home screen's tile)
-//   GET                                 { today, parent, kids, routines, tasks, skips, done, history }
+//   GET                                 { today, parent, kids, routines, tasks, skips, done, history, days }
 //   POST { action: 'tick', day, kid, itemId, done }                 anyone (today only)
+//   POST { action: 'spend', kid, minutes }                         anyone: use banked screen time today
+//   POST { action: 'unspend', id }                                  anyone: undo today's spending
+//   POST { action: 'cashout', kid, minutes }                       anyone: swap banked minutes for pocket money
+//   POST { action: 'uncashout', id }                                anyone: undo today's swap, if not yet paid
+//   POST { action: 'paid', id }                                     parents: the money was handed over
+//   POST { action: 'rate', centsPer30 }                             parents: pocket money for 30 banked minutes
 //   POST { action: 'add', kid, day, name, minutes, days? }          parents: days = repeat on those weekdays
 //   POST { action: 'edit', id, day, name, minutes, days?, scope }   parents: scope 'day' or 'all' (routines)
 //   POST { action: 'remove', id, day, scope }                       parents: scope 'day' or 'all' (routines)
@@ -21,7 +27,7 @@ import { randomUUID } from 'crypto'
 import { database } from '../../lib/db'
 import { kioskPaired, parentUnlocked } from '../../lib/kiosk_auth'
 import { TIMETABLES } from '../../lib/stauperle_timetables'
-import { DAYS_AHEAD, KIDS, KID_COLOURS, addDays, cleanDays, cleanKid, cleanMinutes, cleanName, dayList, dayOf, isDay, keyOf } from '../../lib/todo'
+import { bankOf, centsFor, DEFAULT_CENTS_PER_30, DAYS_AHEAD, KIDS, KID_COLOURS, addDays, cleanDays, cleanKid, cleanMinutes, cleanName, dayList, dayOf, isDay, keyOf } from '../../lib/todo'
 
 export const config = { regions: ['fra1'] }
 
@@ -41,6 +47,23 @@ const SCHEMA = [
         day TEXT NOT NULL, kid INTEGER NOT NULL, item_id TEXT NOT NULL, name TEXT NOT NULL,
         minutes INTEGER NOT NULL DEFAULT 0, done_at TEXT NOT NULL, PRIMARY KEY (day, item_id)
     )`,
+    // How each day went for each child (jobs, and how many were done), for streaks and stars. Today's
+    // is kept up to date as the lists are looked at, so by midnight it holds how the day ended.
+    `CREATE TABLE IF NOT EXISTS todo_days (
+        day TEXT NOT NULL, kid INTEGER NOT NULL, total INTEGER NOT NULL, done INTEGER NOT NULL,
+        PRIMARY KEY (day, kid)
+    )`,
+    // Banked screen time spent: minutes earned beyond the daily limit are saved up for another day.
+    `CREATE TABLE IF NOT EXISTS todo_spent (
+        id TEXT PRIMARY KEY, kid INTEGER NOT NULL, day TEXT NOT NULL, minutes INTEGER NOT NULL, at TEXT NOT NULL
+    )`,
+    // Banked minutes swapped for pocket money, at the parents' rate; paid once handed over.
+    `CREATE TABLE IF NOT EXISTS todo_cashouts (
+        id TEXT PRIMARY KEY, kid INTEGER NOT NULL, day TEXT NOT NULL, minutes INTEGER NOT NULL,
+        cents INTEGER NOT NULL, at TEXT NOT NULL, paid_at TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS todo_settings (id INTEGER PRIMARY KEY CHECK (id = 1), cents_per_30 INTEGER NOT NULL)`,
+    `INSERT INTO todo_settings (id, cents_per_30) VALUES (1, ${DEFAULT_CENTS_PER_30}) ON CONFLICT DO NOTHING`,
     `CREATE TABLE IF NOT EXISTS todo_history (
         key TEXT PRIMARY KEY, name TEXT NOT NULL, minutes INTEGER NOT NULL DEFAULT 0,
         count INTEGER NOT NULL DEFAULT 0, last_added TEXT NOT NULL
@@ -56,15 +79,20 @@ const schema = () => (ready ??= database().batch(SCHEMA, 'write').catch((err) =>
 async function everything(today) {
     const from = addDays(today, -1)
     const to = addDays(today, DAYS_AHEAD)
-    const [kids, routines, tasks, skips, done, history] = await database().batch([
+    const [kids, routines, tasks, skips, done, history, days, earned, spent, cashouts, settings] = await database().batch([
         'SELECT id, name FROM todo_kids ORDER BY id',
         'SELECT id, kid, name, minutes, days, starts FROM todo_routines ORDER BY created',
         { sql: 'SELECT id, kid, day, name, minutes FROM todo_tasks WHERE day BETWEEN ? AND ? ORDER BY created', args: [from, to] },
         { sql: 'SELECT routine_id, day FROM todo_skips WHERE day BETWEEN ? AND ?', args: [from, to] },
         { sql: 'SELECT day, kid, item_id, minutes FROM todo_done WHERE day BETWEEN ? AND ?', args: [from, to] },
         'SELECT name, minutes, count FROM todo_history ORDER BY count DESC, last_added DESC LIMIT 60',
+        'SELECT day, kid, total, done FROM todo_days ORDER BY day',
+        { sql: 'SELECT day, kid, SUM(minutes) AS minutes FROM todo_done WHERE day < ? GROUP BY day, kid', args: [from] },
+        'SELECT id, kid, day, minutes, at FROM todo_spent ORDER BY at',
+        'SELECT id, kid, day, minutes, cents, at, paid_at FROM todo_cashouts ORDER BY at',
+        'SELECT cents_per_30 FROM todo_settings WHERE id = 1',
     ], 'read')
-    return {
+    const data = {
         today,
         kids: kids.rows.map((r) => ({ id: Number(r.id), name: r.name, colour: KID_COLOURS[(Number(r.id) - 1) % KID_COLOURS.length] })),
         routines: routines.rows.map((r) => ({ id: r.id, kid: Number(r.kid), name: r.name, minutes: Number(r.minutes), days: r.days, starts: r.starts })),
@@ -72,7 +100,33 @@ async function everything(today) {
         skips: skips.rows.map((r) => ({ routineId: r.routine_id, day: r.day })),
         done: done.rows.map((r) => ({ day: r.day, kid: Number(r.kid), itemId: r.item_id, minutes: Number(r.minutes) })),
         history: history.rows.map((r) => ({ name: r.name, minutes: Number(r.minutes), count: Number(r.count) })),
+        days: days.rows.map((r) => ({ day: r.day, kid: Number(r.kid), total: Number(r.total), done: Number(r.done) })),
+        earnedBefore: earned.rows.map((r) => ({ day: r.day, kid: Number(r.kid), minutes: Number(r.minutes) })),
+        spent: spent.rows.map((r) => ({ id: r.id, kid: Number(r.kid), day: r.day, minutes: Number(r.minutes), at: r.at })),
+        cashouts: cashouts.rows.map((r) => ({ id: r.id, kid: Number(r.kid), day: r.day, minutes: Number(r.minutes), cents: Number(r.cents), at: r.at, paidAt: r.paid_at })),
+        centsPer30: Number(settings.rows[0]?.cents_per_30 ?? DEFAULT_CENTS_PER_30),
     }
+    await settle(data, today)
+    return data
+}
+
+// Writes down how today stands for each child, where it's changed since last time.
+async function settle(data, today) {
+    const writes = []
+    for (const { id: kid } of data.kids) {
+        const list = dayList(data, today, kid)
+        const total = list.length
+        const done = list.filter((i) => i.done).length
+        const row = data.days.find((d) => d.day === today && d.kid === kid)
+        if (row ? row.total === total && row.done === done : !total) continue
+        writes.push({
+            sql: 'INSERT INTO todo_days (day, kid, total, done) VALUES (?, ?, ?, ?) ON CONFLICT (day, kid) DO UPDATE SET total = excluded.total, done = excluded.done',
+            args: [today, kid, total, done],
+        })
+        if (row) Object.assign(row, { total, done })
+        else data.days.push({ day: today, kid, total, done })
+    }
+    if (writes.length) await database().batch(writes, 'write')
 }
 
 const remember = (name, minutes, times) => ({
@@ -185,14 +239,59 @@ async function remove(body, today) {
     return [200, { ok: true }]
 }
 
+// Spending banked screen time, today, by the child (like ticking off): no more than is in the bank.
+async function spend(body, today) {
+    const kid = cleanKid(body.kid)
+    const minutes = Math.round(Number(body.minutes) || 0)
+    if (!kid || minutes <= 0) return [400, { error: 'Pick how much to use' }]
+    const data = await everything(today)
+    if (minutes > bankOf(data, kid, today).balance) return [400, { error: 'There isn’t that much in the bank' }]
+    await database().execute({ sql: 'INSERT INTO todo_spent (id, kid, day, minutes, at) VALUES (?, ?, ?, ?, ?)', args: [randomUUID(), kid, today, minutes, new Date().toISOString()] })
+    return [201, { ok: true }]
+}
+
+// Swapping banked minutes for pocket money, by the child: the minutes leave the bank at once, the
+// money is owed until a parent marks it paid.
+async function cashout(body, today) {
+    const kid = cleanKid(body.kid)
+    const minutes = Math.round(Number(body.minutes) || 0)
+    if (!kid || minutes <= 0) return [400, { error: 'Pick how much to swap' }]
+    const data = await everything(today)
+    if (minutes > bankOf(data, kid, today).balance) return [400, { error: 'There isn’t that much in the bank' }]
+    const cents = centsFor(minutes, data.centsPer30)
+    await database().execute({ sql: 'INSERT INTO todo_cashouts (id, kid, day, minutes, cents, at) VALUES (?, ?, ?, ?, ?, ?)', args: [randomUUID(), kid, today, minutes, cents, new Date().toISOString()] })
+    return [201, { ok: true }]
+}
+
 async function post(body, today, parent) {
     if (body.action === 'tick') return tick(body, today)
+    if (body.action === 'spend') return spend(body, today)
+    if (body.action === 'cashout') return cashout(body, today)
+    if (body.action === 'uncashout') {
+        await database().execute({ sql: 'DELETE FROM todo_cashouts WHERE id = ? AND day = ? AND paid_at IS NULL', args: [String(body.id), today] })
+        return [200, { ok: true }]
+    }
+    if (body.action === 'unspend') {
+        // Only today's, so a slip can be put right but the past stays as it was.
+        await database().execute({ sql: 'DELETE FROM todo_spent WHERE id = ? AND day = ?', args: [String(body.id), today] })
+        return [200, { ok: true }]
+    }
     if (!parent) return [403, { error: 'Only parents can change the lists', code: 'parent' }]
     if (body.action === 'add') return add(body, today)
     if (body.action === 'edit') return edit(body, today)
     if (body.action === 'remove') return remove(body, today)
     if (body.action === 'unskip') {
         await database().execute({ sql: 'DELETE FROM todo_skips WHERE routine_id = ? AND day = ?', args: [String(body.id), String(body.day)] })
+        return [200, { ok: true }]
+    }
+    if (body.action === 'paid') {
+        await database().execute({ sql: 'UPDATE todo_cashouts SET paid_at = ? WHERE id = ? AND paid_at IS NULL', args: [new Date().toISOString(), String(body.id)] })
+        return [200, { ok: true }]
+    }
+    if (body.action === 'rate') {
+        const cents = Math.round(Number(body.centsPer30))
+        if (!(cents >= 0 && cents <= 1000)) return [400, { error: 'Pick a rate between 0 and 10 € per 30 min' }]
+        await database().execute({ sql: 'UPDATE todo_settings SET cents_per_30 = ? WHERE id = 1', args: [cents] })
         return [200, { ok: true }]
     }
     if (body.action === 'rename') {

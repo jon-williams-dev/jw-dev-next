@@ -1,5 +1,6 @@
 // The kids' to-do lists: a column each on the hallway screen, ticked off with a tap, each job
-// earning screen time (up to 30 minutes a day). One child at a time on a phone.
+// earning screen time (up to 30 minutes a day; more goes into their bank, to spend another day).
+// Finishing every job keeps a streak going and earns a star. One child at a time on a phone.
 //
 // Parents change the lists from their phones: unlock once with the parents' PIN (remembered on that
 // phone), then add jobs for a day or to repeat on chosen weekdays, change or drop one for a single
@@ -9,8 +10,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import KioskLayout, { PairForm, isKioskMode, kioskFetch, parentKey, setParentKey } from '../../components/kiosk_layout'
 import { JOKE_SETS } from '../../lib/jokes'
 import {
-    DAYS_AHEAD, EVERY_DAY, MAX_SCREEN_MINUTES, MINUTE_CHOICES, SCHOOL_DAYS, WEEKDAYS, WEEKENDS,
-    addDays, dayLabel, dayList, earnedOn, keyOf, repeatLabel, skippedOn, weekdayOf,
+    DAYS_AHEAD, EVERY_DAY, MAX_SCREEN_MINUTES, MILESTONES, MINUTE_CHOICES, SCHOOL_DAYS, WEEKDAYS, WEEKENDS,
+    addDays, bankOf, bankedOn, centsFor, euros, dayLabel, dayList, earnedOn, keyOf, progressOf, repeatLabel, skippedOn, weekdayOf,
 } from '../../lib/todo'
 import styles from '../../styles/todo.module.scss'
 
@@ -148,6 +149,7 @@ export default function Todo() {
                 {data && (
                     <>
                         <DayPicker today={today} day={shown} onDay={setDay} />
+                        {editing && parent && <PocketMoneyRate centsPer30={data.centsPer30} act={act} />}
                         <nav className={styles.kidChips} aria-label="Whose list">
                             {data.kids.map((k) => {
                                 const list = dayList(data, shown, k.id)
@@ -211,8 +213,11 @@ function KidColumn({ data, kid, day, today, editing, away, onTick, act }) {
     const items = dayList(data, day, kid.id)
     const skipped = editing ? skippedOn(data, day, kid.id) : []
     const earned = earnedOn(data, day, kid.id)
-    const offered = Math.min(MAX_SCREEN_MINUTES, items.reduce((sum, i) => sum + i.minutes, 0))
+    const banked = bankedOn(data, day, kid.id)
+    const offered = items.reduce((sum, i) => sum + i.minutes, 0)
     const isToday = day === today
+    const progress = progressOf(data, kid.id, today)
+    const bank = bankOf(data, kid.id, today)
     const allDone = isToday && items.length > 0 && items.every((i) => i.done)
     const left = items.filter((i) => !i.done).length
 
@@ -228,9 +233,14 @@ function KidColumn({ data, kid, day, today, editing, away, onTick, act }) {
                 <span className={styles.left}>{items.length ? (left ? `${left} to do` : 'All done') : ''}</span>
             </header>
 
-            <ScreenTime earned={earned} offered={offered} isToday={isToday} />
+            <Progress progress={progress} />
 
-            {allDone && !editing && <Celebration day={day} kid={kid} earned={earned} />}
+            <ScreenTime earned={earned} banked={banked} offered={offered} isToday={isToday}
+                spent={isToday ? bank.spentToday.reduce((sum, x) => sum + x.minutes, 0) : 0} />
+
+            {isToday && <Bank kid={kid} bank={bank} today={today} centsPer30={data.centsPer30} editing={editing} act={act} />}
+
+            {allDone && !editing && <Celebration day={day} kid={kid} earned={earned} streak={progress.streak} />}
 
             <ul className={styles.items}>
                 {items.map((item) => (
@@ -284,34 +294,170 @@ function RenameKid({ kid, onDone }) {
     )
 }
 
-// How much screen time the day's jobs have earned so far, out of what they could (up to 30 min).
-function ScreenTime({ earned, offered, isToday }) {
-    if (!offered && !earned) return null
+// The streak (days in a row with every job done), the stars (every such day ever) and this week.
+function Progress({ progress }) {
+    const { streak, stars, week } = progress
+    const said = { done: 'all done', missed: 'not finished', today: 'today, still going', none: 'nothing on', later: 'still to come' }
+    return (
+        <div className={styles.progress}>
+            <span className={`${styles.streak} ${streak ? '' : styles.quiet}`} title="Days in a row with everything done">
+                <FlameIcon /> {streak} {streak === 1 ? 'day' : 'days'}
+            </span>
+            <span className={`${styles.stars} ${stars ? '' : styles.quiet}`} title="Days with everything done">
+                <StarIcon /> {stars}
+            </span>
+            <ol className={styles.week} aria-label="This week">
+                {week.map((state, i) => (
+                    <li key={i} className={styles[`week_${state}`]} aria-label={`${WEEKDAYS[i]}: ${said[state]}`}>
+                        <i />{WEEKDAYS[i].slice(0, 1)}
+                    </li>
+                ))}
+            </ol>
+        </div>
+    )
+}
+
+// How much screen time the day's jobs have earned so far, out of what they could (up to 30 min a
+// day), with what went to the bank and what came out of it.
+function ScreenTime({ earned, banked, spent, offered, isToday }) {
+    if (!offered && !earned && !spent) return null
+    const limit = Math.min(MAX_SCREEN_MINUTES, offered)
     return (
         <div className={styles.screenTime}>
-            <div className={styles.meter} role="meter" aria-valuemin={0} aria-valuemax={MAX_SCREEN_MINUTES} aria-valuenow={earned} aria-label="Screen time earned">
-                <span style={{ width: `${(100 * earned) / MAX_SCREEN_MINUTES}%` }} />
-                {offered < MAX_SCREEN_MINUTES && <i style={{ left: `${(100 * offered) / MAX_SCREEN_MINUTES}%` }} />}
-            </div>
+            {offered > 0 && (
+                <div className={styles.meter} role="meter" aria-valuemin={0} aria-valuemax={MAX_SCREEN_MINUTES} aria-valuenow={earned} aria-label="Screen time earned">
+                    <span style={{ width: `${(100 * earned) / MAX_SCREEN_MINUTES}%` }} />
+                    {limit < MAX_SCREEN_MINUTES && <i style={{ left: `${(100 * limit) / MAX_SCREEN_MINUTES}%` }} />}
+                </div>
+            )}
             <span className={styles.meterText}>
-                {isToday ? <><b>{earned}</b> of {offered} min screen time</> : <>Up to {offered} min screen time</>}
+                {offered > 0 && (isToday ? <><b>{earned}</b> of {limit} min screen time</> : <>Up to {limit} min screen time</>)}
+                {offered > MAX_SCREEN_MINUTES && (isToday
+                    ? <> · <span className={styles.toBank}>+{banked} min to the bank</span></>
+                    : <> · {offered - MAX_SCREEN_MINUTES} more for the bank</>)}
+                {spent > 0 && <>{offered > 0 && ' · '}<span className={styles.toBank}>+{spent} min from the bank</span></>}
             </span>
         </div>
     )
 }
 
-function Celebration({ day, kid, earned }) {
+const SPEND_CHOICES = [10, 15, 30]
+
+// The screen time bank: what's saved up, used today as screen time or swapped for pocket money
+// (either undone the same day if it was a slip), and the pocket money still to be handed over.
+function Bank({ kid, bank, today, centsPer30, editing, act }) {
+    const [open, setOpen] = useState(false)
+    const { balance, spentToday, owed } = bank
+    if (!balance && !spentToday.length && !owed.length) return null
+    const choices = [...new Set([...SPEND_CHOICES.filter((m) => m < balance), balance])].filter((m) => m > 0)
+    const label = (m) => (m === balance && m > SPEND_CHOICES[SPEND_CHOICES.length - 1] ? `All ${m} min` : `${m} min`)
+    const owedCents = owed.reduce((sum, c) => sum + c.cents, 0)
+    const run = async (body) => { setOpen(false); await act(body) }
+    return (
+        <div className={styles.bank}>
+            <div className={styles.bankLine}>
+                <button type="button" className={styles.bankButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+                    <BankIcon /> <span>Bank: <b>{balance} min</b></span> <small>{open ? 'close' : balance ? 'use it' : ''}</small>
+                </button>
+                {owedCents > 0 && <span className={styles.owed}>{euros(owedCents)} pocket money to collect</span>}
+            </div>
+            {open && (
+                <div className={styles.bankPanel}>
+                    {balance > 0 ? (
+                        <>
+                            <div className={styles.bankRow}>
+                                <span><ScreenIcon /> Screen time today:</span>
+                                {choices.map((m) => (
+                                    <button key={m} type="button" onClick={() => run({ action: 'spend', kid: kid.id, minutes: m })}>{label(m)}</button>
+                                ))}
+                            </div>
+                            {centsPer30 > 0 && (
+                                <div className={styles.bankRow}>
+                                    <span>€ Pocket money:</span>
+                                    {choices.map((m) => (
+                                        <button key={m} type="button" className={styles.money} onClick={() => run({ action: 'cashout', kid: kid.id, minutes: m })}>
+                                            {label(m)} → {euros(centsFor(m, centsPer30))}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </>
+                    ) : <span>The bank is empty. Earn more than {MAX_SCREEN_MINUTES} min in a day to save some up.</span>}
+                    {spentToday.map((x) => (
+                        <button key={x.id} type="button" className={styles.undo} onClick={() => act({ action: 'unspend', id: x.id })}>
+                            Used {x.minutes} min today <small>undo</small>
+                        </button>
+                    ))}
+                </div>
+            )}
+            {(open || editing) && owed.map((c) => (
+                <div key={c.id} className={styles.owedRow}>
+                    <span>{c.minutes} min → <b>{euros(c.cents)}</b> to collect</span>
+                    {editing
+                        ? <button type="button" className={styles.paid} onClick={() => act({ action: 'paid', id: c.id })}>Paid</button>
+                        : c.day === today && <button type="button" className={styles.undoSmall} onClick={() => act({ action: 'uncashout', id: c.id })}>undo</button>}
+                </div>
+            ))}
+        </div>
+    )
+}
+
+// Parents: how much pocket money 30 banked minutes are worth.
+const RATE_CHOICES = [0, 50, 100, 150, 200]
+function PocketMoneyRate({ centsPer30, act }) {
+    return (
+        <div className={styles.rate}>
+            <span>Pocket money for 30 banked min:</span>
+            <div className={styles.choices} role="group" aria-label="Pocket money rate">
+                {[...new Set([...RATE_CHOICES, centsPer30])].sort((a, b) => a - b).map((c) => (
+                    <button key={c} type="button" aria-pressed={c === centsPer30} className={c === centsPer30 ? styles.chosen : ''}
+                        onClick={() => c !== centsPer30 && act({ action: 'rate', centsPer30: c })}>
+                        {c ? euros(c) : 'Off'}
+                    </button>
+                ))}
+            </div>
+        </div>
+    )
+}
+
+function Celebration({ day, kid, earned, streak }) {
     const [setup, punchline] = jokeFor(day, kid.id)
     const [shown, setShown] = useState(false)
+    const milestone = MILESTONES[streak]
     return (
-        <div className={styles.celebration}>
-            <div className={styles.confetti} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</div>
-            <p className={styles.hooray}>All done, {kid.name}! {earned > 0 && <>🎮 {earned} min earned</>}</p>
+        <div className={`${styles.celebration} ${milestone ? styles.milestone : ''}`}>
+            <div className={styles.confetti} aria-hidden="true">{Array.from({ length: milestone ? 28 : 14 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</div>
+            {milestone && <p className={styles.milestoneText}><FlameIcon /> {streak}-day streak! {milestone}</p>}
+            <p className={styles.hooray}>All done, {kid.name}! {earned > 0 && <><ScreenIcon /> {earned} min earned</>}</p>
             <button type="button" className={styles.joke} onClick={() => setShown(!shown)}>
                 <span>{setup}</span>
                 <b>{shown ? punchline : 'Tap for the answer'}</b>
             </button>
         </div>
+    )
+}
+
+function FlameIcon() {
+    return (
+        <svg className={styles.screenIcon} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12.5 2.5c.6 3.2-1 5-2.6 6.8C8.3 11 7 12.6 7 15a5 5 0 0 0 10 0c0-1.6-.6-3-1.6-4.2-.2 1.4-.9 2.4-2 2.9.6-3.6-.2-7.6-.9-11.2Z" />
+        </svg>
+    )
+}
+
+function StarIcon() {
+    return (
+        <svg className={styles.screenIcon} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9Z" />
+        </svg>
+    )
+}
+
+function BankIcon() {
+    return (
+        <svg className={styles.screenIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18" />
+        </svg>
     )
 }
 
@@ -330,7 +476,7 @@ function ScreenIcon() {
 function MinutePicker({ value, onChange }) {
     return (
         <div className={styles.field}>
-            <span className={styles.fieldLabel}><ScreenIcon /> Screen time earned (up to {MAX_SCREEN_MINUTES} min a day)</span>
+            <span className={styles.fieldLabel}><ScreenIcon /> Screen time earned ({MAX_SCREEN_MINUTES} min a day, more goes to the bank)</span>
             <div className={styles.choices} role="group" aria-label="Screen time earned">
                 {MINUTE_CHOICES.map((m) => (
                     <button key={m} type="button" aria-pressed={value === m} className={value === m ? styles.chosen : ''} onClick={() => onChange(m)}>

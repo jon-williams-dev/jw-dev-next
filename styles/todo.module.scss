@@ -291,6 +291,49 @@ $phone: 719px;
   }
 }
 
+// Streak, stars and this week's days.
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  font-size: 0.95rem;
+}
+
+.streak { color: #ff8a3d; font-weight: 600; }
+.stars { color: #ffcc00; font-weight: 600; }
+.quiet { color: $muted; font-weight: 400; opacity: 0.7; }
+
+.week {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    justify-items: center;
+    gap: 0.1rem;
+    font-size: 0.65rem;
+    color: $muted;
+  }
+
+  i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid $surface-active;
+  }
+}
+
+.week_done i { background: var(--kid); border-color: var(--kid); }
+.week_missed i { border-color: rgba($muted, 0.6); background: repeating-linear-gradient(45deg, transparent 0 2px, rgba($muted, 0.5) 2px 3px); }
+.week_today i { border-color: var(--kid); }
+.week_today { color: $text !important; font-weight: 600; }
+.week_none i { border-style: dotted; }
+.week_later i { opacity: 0.4; }
+
 // Screen time earned: a bar up to 30 min, with a tick where the day's jobs could take it.
 .screenTime {
   display: grid;
@@ -326,7 +369,126 @@ $phone: 719px;
   font-size: 0.9rem;
   color: $muted;
 
+  .toBank { color: $accent; }
+
   b { color: $text; font-size: 1.05rem; }
+}
+
+// The screen time bank.
+.bank {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bankLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+}
+
+.owed {
+  color: #ffcc00;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.bankRow {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  > span { display: inline-flex; align-items: center; gap: 0.3rem; min-width: 9.5rem; }
+}
+
+.money { background: #ffcc00 !important; }
+
+.owedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.8rem;
+  border-radius: 12px;
+  background: rgba(#ffcc00, 0.1);
+  font-size: 0.95rem;
+
+  b { color: #ffcc00; }
+}
+
+.paid {
+  min-height: 40px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: #ffcc00;
+  color: $bg !important;
+  font-weight: 600;
+}
+
+.undoSmall {
+  border: 0;
+  background: none;
+  color: $muted !important;
+  text-decoration: underline;
+  font-size: 0.9rem;
+}
+
+.rate {
+  --kid: #{$accent};
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.8rem;
+  color: $muted;
+  font-size: 0.95rem;
+}
+
+.bankButton {
+  justify-self: start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.9rem;
+  border: 1px solid rgba($accent, 0.5);
+  border-radius: 999px;
+  background: rgba($accent, 0.1);
+  font-size: 0.95rem;
+
+  b { color: $accent; }
+  small { color: $muted; }
+}
+
+.bankPanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: $muted;
+  font-size: 0.9rem;
+
+  button {
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 999px;
+    background: $accent;
+    color: $bg !important;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .undo {
+    background: $surface-active;
+    color: $text !important;
+    font-weight: 400;
+
+    small { color: $muted; text-decoration: underline; margin-left: 0.3rem; }
+  }
 }
 
 // ── jobs ────────────────────────────────────────────────────────────────────
@@ -432,6 +594,15 @@ $phone: 719px;
   position: relative;
   display: grid;
   gap: 0.6rem;
+}
+
+.milestone .hooray { font-size: 1.05rem; }
+
+.milestoneText {
+  margin: 0;
+  color: #ff8a3d;
+  font-size: clamp(1.25rem, 3.2vh, 1.6rem);
+  font-weight: 700;
 }
 
 .hooray {

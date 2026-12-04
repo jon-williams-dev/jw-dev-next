@@ -8,10 +8,15 @@ Pi, once, from the project folder:
   .venv-roborock/bin/python scripts/roborock_start.py login you@example.com
 
 `login` asks Roborock to email a code to your Roborock app account and saves the session to
-.roborock.json (git-ignored). After that, `start` starts a full clean and prints one JSON line.
+.roborock.json (git-ignored). After that, `start` starts a clean and prints one JSON line.
+
+Which clean: set ROBOROCK_ROUTINE (in .env.local on the Pi) to the name of a routine made in the
+Roborock app, and `start` runs that. Without it, it's the vacuum's default full clean. `routines`
+lists the names this account has.
 """
 import asyncio
 import json
+import os
 import pathlib
 import sys
 
@@ -37,17 +42,49 @@ async def login(email):
     print(f'Saved to {AUTH_FILE}')
 
 
-async def start():
+async def open_vacuum():
     if not AUTH_FILE.exists():
         raise RuntimeError('Not logged in: run scripts/roborock_start.py login on the Pi')
     auth = json.loads(AUTH_FILE.read_text())
     params = UserParams(username=auth['email'], user_data=UserData.from_dict(auth['user_data']))
     manager = await create_device_manager(params, cache=FileCache(CACHE_FILE))
+    vacuums = [d for d in await manager.get_devices() if d.v1_properties]
+    if not vacuums:
+        await manager.close()
+        raise RuntimeError('No Roborock vacuum found on this account')
+    return manager, vacuums[0]
+
+
+async def routines_of(vacuum):
+    trait = getattr(vacuum.v1_properties, 'routines', None)
+    if trait is None:
+        raise RuntimeError('This python-roborock has no routines: .venv-roborock/bin/pip install -U python-roborock')
+    return await trait.get_routines()
+
+
+async def list_routines():
+    manager, vacuum = await open_vacuum()
     try:
-        vacuums = [d for d in await manager.get_devices() if d.v1_properties]
-        if not vacuums:
-            raise RuntimeError('No Roborock vacuum found on this account')
-        vacuum = vacuums[0]
+        for routine in await routines_of(vacuum):
+            print(routine.name)
+    finally:
+        await manager.close()
+
+
+async def start():
+    wanted = os.environ.get('ROBOROCK_ROUTINE', '').strip()
+    manager, vacuum = await open_vacuum()
+    try:
+        # A routine runs through Roborock's cloud, so there's no need to reach the vacuum itself.
+        if wanted:
+            routines = await routines_of(vacuum)
+            routine = next((r for r in routines if r.name.strip().casefold() == wanted.casefold()), None)
+            if routine is None:
+                names = ', '.join(r.name for r in routines) or 'none'
+                raise RuntimeError(f'No routine called "{wanted}" (there are: {names})')
+            await vacuum.v1_properties.routines.execute_routine(routine.id)
+            return {'ok': True, 'name': f'{vacuum.name}: {routine.name}'}
+
         # The manager connects in the background; give it a moment on a slow start.
         for _ in range(CONNECT_TIMEOUT * 2):
             if vacuum.is_connected:
@@ -65,6 +102,8 @@ def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ''
     if command == 'login' and len(sys.argv) == 3:
         asyncio.run(login(sys.argv[2]))
+    elif command == 'routines':
+        asyncio.run(list_routines())
     elif command == 'start':
         try:
             print(json.dumps(asyncio.run(start())))
@@ -72,7 +111,7 @@ def main():
             print(json.dumps({'ok': False, 'error': str(e) or type(e).__name__}))
             sys.exit(1)
     else:
-        print('Usage: roborock_start.py login <email> | start', file=sys.stderr)
+        print('Usage: roborock_start.py login <email> | routines | start', file=sys.stderr)
         sys.exit(2)
 
 

@@ -2,7 +2,8 @@
 //
 // Runs scripts/roborock_start.py (python-roborock), so it only works where that's set up: the Pi.
 // See the top of the script for the one-time setup. ROBOROCK_PYTHON points at the Python that
-// has python-roborock installed (defaults to the project's .venv-roborock).
+// has python-roborock installed (defaults to the project's .venv-roborock). ROBOROCK_ROUTINE names
+// the Roborock app routine to run instead of the default full clean.
 //
 // Needs the kiosk key (x-kiosk-key header), like the calendar.
 import { execFile } from 'child_process'

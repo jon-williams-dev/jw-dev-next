@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import KioskLayout, { PairForm, isKioskMode, kioskFetch, parentKey, setParentKey } from '../../components/kiosk_layout'
+import Earnings from '../../components/todo_earnings'
 import { JOKE_SETS } from '../../lib/jokes'
 import {
     DAYS_AHEAD, EVERY_DAY, MAX_SCREEN_MINUTES, MILESTONES, MINUTE_CHOICES, SCHOOL_DAYS, WEEKDAYS, WEEKENDS,
@@ -85,6 +86,7 @@ export default function Todo() {
     const [unlocking, setUnlocking] = useState(false)
     const [kiosk, setKiosk] = useState(true) // until known: no parent controls on the hallway screen
     const [notice, setNotice] = useState(null)
+    const [earnings, setEarnings] = useState(false) // the Earnings overview instead of the lists
 
     useEffect(() => {
         setKiosk(isKioskMode())
@@ -119,10 +121,18 @@ export default function Todo() {
             : [...d.done, { day: today, kid: k, itemId: item.id, minutes: item.minutes }] }),
     )
 
-    const parentButton = !kiosk && (
+    const parentButton = !kiosk && !earnings && (
         parent
             ? <button type="button" className={`${styles.parentButton} ${editing ? styles.parentOn : ''}`} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>
             : <button type="button" className={styles.parentButton} onClick={() => setUnlocking(!unlocking)}>Parents</button>
+    )
+    const actions = (
+        <>
+            <button type="button" className={`${styles.parentButton} ${earnings ? styles.parentOn : ''}`} onClick={() => { setEarnings(!earnings); setEditing(false) }}>
+                {earnings ? 'Lists' : 'Earnings'}
+            </button>
+            {parentButton}
+        </>
     )
 
     if (error?.code === 'unpaired') {
@@ -134,7 +144,7 @@ export default function Todo() {
     }
 
     return (
-        <KioskLayout title="To-dos" actions={parentButton}>
+        <KioskLayout title={earnings ? 'Earnings' : 'To-dos'} actions={actions}>
             <div className={styles.page}>
                 {unlocking && !parent && (
                     <ParentUnlock
@@ -146,7 +156,9 @@ export default function Todo() {
 
                 {!data && <p className={styles.center}>{error ? `${error.message}, retrying…` : 'Loading…'}</p>}
 
-                {data && (
+                {data && earnings && <Earnings data={data} today={today} kid={kid} onKid={setKid} />}
+
+                {data && !earnings && (
                     <>
                         <DayPicker today={today} day={shown} onDay={setDay} />
                         {editing && parent && <PocketMoneyRate centsPer30={data.centsPer30} act={act} />}

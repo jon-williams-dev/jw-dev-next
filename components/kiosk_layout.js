@@ -42,6 +42,10 @@ function setDeviceSetting(name, value) {
 export const kioskKey = () => deviceSetting('key')
 export const setKioskKey = (key) => setDeviceSetting('key', key.trim())
 
+// The parents' PIN, on a parent's phone only: it unlocks changing the kids' to-do lists.
+export const parentKey = () => deviceSetting('parent')
+export const setParentKey = (key) => setDeviceSetting('parent', key.trim())
+
 // Kiosk mode (hidden cursor, no text selection or context menu, idle return to home)
 // is only for the hallway screen: open it once with ?kiosk=1. ?kiosk=0 turns it off.
 export const isKioskMode = () => deviceSetting('kiosk') === '1'
@@ -73,7 +77,8 @@ export async function wantsKeyboard() {
 
 export function kioskFetch(url, options = {}) {
   const key = kioskKey()
-  return fetch(url, { ...options, headers: { ...options.headers, ...(key ? { 'x-kiosk-key': key } : {}) } })
+  const parent = parentKey()
+  return fetch(url, { ...options, headers: { ...options.headers, ...(key ? { 'x-kiosk-key': key } : {}), ...(parent ? { 'x-parent-key': parent } : {}) } })
 }
 
 // Asks for the family key when an API answers 401 { code: 'unpaired' }.

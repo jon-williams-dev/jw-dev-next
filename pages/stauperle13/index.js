@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import KioskLayout, { kioskFetch } from '../../components/kiosk_layout'
 import WeatherWidget from '../../components/weather_widget'
 import TakeToday from '../../components/take_today'
-import { CalendarIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
+import { CalendarIcon, ChecklistIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
 import styles from '../../styles/stauperle.module.scss'
 
@@ -37,9 +37,31 @@ function VacuumTile() {
   )
 }
 
+// "4 jobs left today", refreshed every minute.
+function useTodoSummary() {
+  const [summary, setSummary] = useState('The kids’ jobs for today')
+
+  useEffect(() => {
+    const update = async () => {
+      try {
+        const res = await kioskFetch('/api/todo?summary=1', { cache: 'no-store' })
+        if (!res.ok) return
+        const { left, total } = await res.json()
+        setSummary(!total ? 'Nothing on today' : left ? `${left} job${left === 1 ? '' : 's'} left today` : 'All done today 🎉')
+      } catch { }
+    }
+    update()
+    const id = setInterval(update, 60 * 1000)
+    return () => clearInterval(id)
+  }, [])
+  return summary
+}
+
 export default function Stauperle13() {
   // Client-only so the time-dependent summary never mismatches the server render.
   const [school, setSchool] = useState('Timetables')
+
+  const todo = useTodoSummary()
 
   useEffect(() => {
     const update = () => setSchool(schoolSummary(new Date()))
@@ -51,6 +73,7 @@ export default function Stauperle13() {
   const tiles = [
     { href: '/stauperle13/calendar', title: 'Family Calendar', sub: 'What’s on today & this week', Icon: CalendarIcon, accent: styles.calendar },
     { href: '/stauperle13/school', title: 'School', sub: school, Icon: SchoolIcon, accent: styles.school },
+    { href: '/stauperle13/todo', title: 'To-dos', sub: todo, Icon: ChecklistIcon, accent: styles.todo },
     { href: '/stauperle13/sunbank', title: 'Sunbank', sub: 'Solar & battery', Icon: SunbankIcon, accent: styles.sun },
   ]
 

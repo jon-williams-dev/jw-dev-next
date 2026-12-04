@@ -1,0 +1,621 @@
+// The kids' to-do lists (/stauperle13/todo), in the kiosk's look: a column per child on the hallway
+// screen, one child at a time on a phone. Each child's colour (--kid) marks their column.
+
+$bg: #0f1720;
+$surface: #1a2532;
+$surface-active: #24364a;
+$text: #f2f5f8;
+$muted: #8fa3b8;
+$accent: #3ddc97;
+$danger: #ff5c7a;
+$touch: 56px;
+$phone: 719px;
+
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.8vh, 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: $surface-active transparent;
+  padding-bottom: 1rem;
+
+  button {
+    font-family: inherit;
+    line-height: 1.2;
+    cursor: pointer;
+    color: $text;
+  }
+
+  input {
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 0.9rem;
+    border: 1px solid $surface-active;
+    border-radius: 12px;
+    background: $bg;
+    color: $text;
+    font: inherit;
+    font-size: 1.05rem; // 16px+ so phones don't zoom in
+
+    &:focus { outline: 2px solid var(--kid, $accent); outline-offset: 1px; }
+  }
+}
+
+.center {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  color: $muted;
+  text-align: center;
+}
+
+.primary {
+  background: $accent !important;
+  color: $bg !important;
+  font-weight: 600;
+}
+
+.danger { color: $danger !important; }
+
+// ── header button, PIN ──────────────────────────────────────────────────────
+
+.parentButton {
+  order: 1;
+  flex: none;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  margin-left: auto;
+  border: 1px solid $surface-active;
+  border-radius: 999px;
+  background: $surface;
+  color: $text;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.parentOn {
+  background: $accent;
+  border-color: $accent;
+  color: $bg;
+  font-weight: 600;
+}
+
+.unlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: $surface;
+
+  label {
+    flex: 1 1 16rem;
+    display: grid;
+    gap: 0.4rem;
+    color: $muted;
+  }
+}
+
+.unlockButtons {
+  display: flex;
+  gap: 0.5rem;
+
+  button {
+    min-height: 48px;
+    padding: 0 1.2rem;
+    border: 0;
+    border-radius: 12px;
+    background: $surface-active;
+    font-size: 1rem;
+  }
+}
+
+// ── day and child pickers ───────────────────────────────────────────────────
+
+.dayPicker {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.5rem;
+
+  button {
+    min-height: 52px;
+    min-width: 52px;
+    border: 0;
+    border-radius: 14px;
+    background: $surface;
+    font-size: 1.6rem;
+
+    &:disabled { opacity: 0.3; cursor: default; }
+    &:active:not(:disabled) { background: $surface-active; }
+  }
+}
+
+.dayName {
+  min-width: 12rem !important;
+  display: grid;
+  place-content: center;
+  font-size: clamp(1.15rem, 3vh, 1.4rem) !important;
+  font-weight: 600;
+
+  &:disabled { opacity: 1 !important; }
+
+  small {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: $muted;
+  }
+}
+
+// Only on phones, where one child's list shows at a time.
+.kidChips {
+  display: none;
+  gap: 0.5rem;
+
+  @media (max-width: $phone) { display: flex; }
+}
+
+.kidChip {
+  flex: 1;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0 0.5rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: $surface;
+  font-size: 1rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  small {
+    min-width: 1.5em;
+    padding: 0.1em 0.4em;
+    border-radius: 999px;
+    background: var(--kid);
+    color: $bg;
+    font-weight: 600;
+  }
+}
+
+.kidChipOn {
+  border-color: var(--kid);
+  background: color-mix(in srgb, var(--kid) 18%, $surface);
+  font-weight: 600;
+}
+
+// ── the board ───────────────────────────────────────────────────────────────
+
+.board {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(0.6rem, 1.5vw, 1rem);
+
+  @media (max-width: $phone) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: clamp(0.75rem, 2vh, 1.1rem);
+  border-radius: 24px;
+  border-top: 6px solid var(--kid);
+  background: $surface;
+  overflow: hidden;
+}
+
+.away {
+  @media (max-width: $phone) { display: none; }
+}
+
+.allDone {
+  background: color-mix(in srgb, var(--kid) 14%, $surface);
+}
+
+.kidHead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--kid);
+  color: $bg;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.kidName {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: clamp(1.3rem, 3.2vh, 1.7rem);
+  font-weight: 600;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  small {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: $muted;
+    text-decoration: underline;
+  }
+}
+
+.left {
+  flex: none;
+  color: $muted;
+  font-size: 0.95rem;
+}
+
+.rename {
+  flex: 1;
+  display: flex;
+  gap: 0.4rem;
+
+  input { flex: 1; }
+
+  button {
+    border: 0;
+    border-radius: 12px;
+    padding: 0 0.9rem;
+    background: $accent;
+    color: $bg !important;
+    font-weight: 600;
+  }
+}
+
+// Screen time earned: a bar up to 30 min, with a tick where the day's jobs could take it.
+.screenTime {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.meter {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: $bg;
+  overflow: hidden;
+
+  span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px;
+    background: var(--kid);
+    transition: width 400ms ease;
+  }
+
+  i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: $muted;
+    opacity: 0.6;
+  }
+}
+
+.meterText {
+  font-size: 0.9rem;
+  color: $muted;
+
+  b { color: $text; font-size: 1.05rem; }
+}
+
+// ── jobs ────────────────────────────────────────────────────────────────────
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.item {
+  width: 100%;
+  min-height: $touch;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border: 0;
+  border-radius: 16px;
+  background: $surface-active;
+  font-size: clamp(1.05rem, 2.6vh, 1.25rem);
+  text-align: left;
+  transition: transform 80ms ease, background 120ms ease;
+
+  &:active:not(:disabled) { transform: scale(0.98); }
+  &:disabled { cursor: default; }
+}
+
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--kid);
+  border-radius: 50%;
+  color: $bg;
+  font-size: 1.2rem;
+  font-weight: 800;
+  transition: background 150ms ease, transform 200ms ease;
+}
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  small {
+    margin-left: 0.4rem;
+    font-size: 0.75em;
+    color: $muted;
+  }
+}
+
+.minutes {
+  flex: none;
+  padding: 0.15em 0.55em;
+  border-radius: 999px;
+  background: $bg;
+  color: var(--kid);
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.editHint {
+  flex: none;
+  color: $muted;
+}
+
+.done {
+  background: color-mix(in srgb, var(--kid) 10%, $bg);
+
+  .check {
+    background: var(--kid);
+    animation: pop 300ms ease;
+  }
+
+  .itemName { color: $muted; text-decoration: line-through; }
+  .minutes { opacity: 0.6; }
+}
+
+.later .check { opacity: 0.5; }
+
+@keyframes pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+.empty {
+  margin: 0.25rem 0;
+  color: $muted;
+}
+
+// ── all done ────────────────────────────────────────────────────────────────
+
+.celebration {
+  position: relative;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.hooray {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.8vh, 1.35rem);
+  font-weight: 600;
+}
+
+.joke {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem 1rem;
+  border: 2px dashed var(--kid);
+  border-radius: 16px;
+  background: $bg;
+  font-size: 1rem;
+  text-align: left;
+
+  b { color: var(--kid); }
+}
+
+.confetti {
+  position: absolute;
+  inset: -1rem 0 auto;
+  height: 0;
+  pointer-events: none;
+
+  i {
+    position: absolute;
+    top: 0;
+    left: calc(var(--i) * 7%);
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--kid);
+    opacity: 0;
+    animation: fall 1.6s ease-in calc(var(--i) * 60ms) 1 both;
+
+    &:nth-child(3n) { background: $accent; }
+    &:nth-child(3n + 1) { background: #ffcc00; }
+  }
+}
+
+@keyframes fall {
+  0% { opacity: 1; transform: translateY(0) rotate(0); }
+  100% { opacity: 0; transform: translateY(220px) rotate(540deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  .done .check { animation: none; }
+}
+
+// ── parents: skipped, adding, changing ──────────────────────────────────────
+
+.skipped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: $muted;
+  font-size: 0.9rem;
+
+  button {
+    min-height: 40px;
+    padding: 0 0.8rem;
+    border: 1px dashed $muted;
+    border-radius: 999px;
+    background: none;
+    text-decoration: line-through;
+    font-size: 0.95rem;
+
+    small { text-decoration: none; color: $accent; margin-left: 0.3rem; }
+  }
+}
+
+.add,
+.editor {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid $surface-active;
+}
+
+.editor {
+  padding: 0.75rem;
+  border: 2px solid var(--kid);
+  border-radius: 16px;
+  background: $bg;
+}
+
+.addRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+
+  button {
+    min-width: 4.5rem;
+    border: 0;
+    border-radius: 12px;
+    font-size: 1rem;
+
+    &:disabled { opacity: 0.4; cursor: default; }
+  }
+}
+
+.choices,
+.weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  button {
+    min-height: 44px;
+    padding: 0 0.8rem;
+    border: 1px solid $surface-active;
+    border-radius: 999px;
+    background: $bg;
+    font-size: 0.95rem;
+  }
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+
+  button { padding: 0; }
+}
+
+.chosen {
+  border-color: var(--kid) !important;
+  background: color-mix(in srgb, var(--kid) 25%, $bg) !important;
+  font-weight: 600;
+}
+
+.repeat {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.hint {
+  margin: 0;
+  color: $muted;
+  font-size: 0.9rem;
+}
+
+.usual {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  button {
+    min-height: 40px;
+    padding: 0 0.8rem;
+    border: 1px solid $surface-active;
+    border-radius: 999px;
+    background: none;
+    font-size: 0.95rem;
+
+    small { color: var(--kid); }
+  }
+}
+
+.editorButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button {
+    flex: 1;
+    min-height: 48px;
+    border: 0;
+    border-radius: 12px;
+    background: $surface-active;
+    font-size: 1rem;
+
+    &:disabled { opacity: 0.4; }
+  }
+}
+
+.notice {
+  position: sticky;
+  bottom: 0.5rem;
+  align-self: center;
+  padding: 0.75rem 1.2rem;
+  border-radius: 14px;
+  background: $surface-active;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}

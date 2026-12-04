@@ -228,3 +228,13 @@ export function OverlapIcon(props) {
     </svg>
   )
 }
+
+export function ChecklistIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M3.5 6.5l1.7 1.7 3.1-3.4M3.5 12.5l1.7 1.7 3.1-3.4" />
+      <circle cx="5.5" cy="18.5" r="1.6" />
+      <path d="M11 7h9.5M11 13h9.5M11 18.5h9.5" />
+    </svg>
+  )
+}

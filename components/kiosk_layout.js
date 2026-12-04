@@ -42,9 +42,13 @@ function setDeviceSetting(name, value) {
 export const kioskKey = () => deviceSetting('key')
 export const setKioskKey = (key) => setDeviceSetting('key', key.trim())
 
-// The parents' PIN, on a parent's phone only: it unlocks changing the kids' to-do lists.
+// The parents' PIN: it unlocks changing the kids' to-do lists. A parent's phone remembers it; the
+// hallway screen only holds it until the lists are locked again (remember = false).
 export const parentKey = () => deviceSetting('parent')
-export const setParentKey = (key) => setDeviceSetting('parent', key.trim())
+export const setParentKey = (key, remember = true) => {
+  if (remember) setDeviceSetting('parent', key.trim())
+  else memory.parent = key.trim() || null
+}
 
 // Kiosk mode (hidden cursor, no text selection or context menu, idle return to home)
 // is only for the hallway screen: open it once with ?kiosk=1. ?kiosk=0 turns it off.

@@ -274,21 +274,37 @@ export const byDate = (items) => [...items].sort((a, b) => toMs(a.start) - toMs(
 // keeps its length and is rescheduled to start as the item above it ends. A name opens the item's
 // view (onView), or else its editor (onOpen). Without the on… handlers (the hallway screen) it's look
 // only: tapping a row highlights its circle.
+// Open and done items separately, so a finished job doesn't crowd the list: done ones go in a
+// section of their own underneath, closed unless opened (remembered on the device). The chart
+// still shows everything. Dragging to reorder is for open items, as only they still move.
+const DONE_STORAGE = 'jw-overlap:show-done'
+
 export function ItemList({ project, active, setActive, onView, onOpen, onShare, onDelete, onReorder }) {
     const [drag, setDrag] = useState(null) // { id, y0, dy, mids: [row midpoints of the other items], gap }
+    const [showDone, setShowDoneRaw] = useState(false)
     const rows = useRef({})
+    useEffect(() => { try { setShowDoneRaw(localStorage.getItem(DONE_STORAGE) === 'open') } catch { } }, [])
+    const setShowDone = (open) => {
+        setShowDoneRaw(open)
+        try { localStorage.setItem(DONE_STORAGE, open ? 'open' : 'closed') } catch { }
+    }
     // In date order, or in the order rows were dragged into.
-    const items = project.manualOrder ? project.items : byDate(project.items)
+    const all = project.manualOrder ? project.items : byDate(project.items)
+    const items = all.filter((i) => i.state !== 'Done')
+    const done = all.filter((i) => i.state === 'Done')
     const today = todayLocal()
-    if (!items.length) return <p className={styles.muted}>{onOpen ? 'Nothing here yet. Use “Add item” to start the chart.' : 'Nothing here yet.'}</p>
+    if (!all.length) return <p className={styles.muted}>{onOpen ? 'Nothing here yet. Use “Add item” to start the chart.' : 'Nothing here yet.'}</p>
 
-    // Moves `item` into the gap before others[gap] (others = every item but this one, in order).
+    // Moves `item` into the gap before others[gap] (others = every open item but this one, in
+    // order). Done items keep their places in the whole order.
     const place = (item, gap) => {
         const others = items.filter((i) => i.id !== item.id)
         if (gap === items.indexOf(item) || !others.length) return
         const prev = others[gap - 1], next = others[gap]
         const moved = sequenced(item, prev, next)
-        onReorder([...others.slice(0, gap), moved, ...others.slice(gap)], moved, prev ? `after “${prev.name}”` : `before “${next.name}”`)
+        const open = [...others.slice(0, gap), moved, ...others.slice(gap)]
+        let n = 0
+        onReorder(all.map((i) => (i.state === 'Done' ? i : open[n++])), moved, prev ? `after “${prev.name}”` : `before “${next.name}”`)
     }
 
     const gripDown = (e, item) => {
@@ -322,9 +338,9 @@ export function ItemList({ project, active, setActive, onView, onOpen, onShare, 
     const lineBefore = drag && drag.gap !== items.findIndex((i) => i.id === drag.id) ? others[drag.gap]?.id : null
     const lineAfterLast = drag && drag.gap === others.length && drag.gap !== items.length - 1
 
-    return (
+    const table = (list, reorder, label) => (
         <div className={styles.tableScroll}>
-            <table className={styles.table}>
+            <table className={styles.table} aria-label={label}>
                 <thead>
                     <tr>
                         <th scope="col"><span className={styles.srOnly}>Order</span></th>
@@ -336,14 +352,14 @@ export function ItemList({ project, active, setActive, onView, onOpen, onShare, 
                     </tr>
                 </thead>
                 <tbody>
-                    {items.map((item, n) => (
+                    {list.map((item, n) => (
                         <tr key={item.id} ref={(el) => { rows.current[item.id] = el }}
                             className={[isToday(item, today) && styles.rowToday, isOverdue(item, today) && styles.rowOverdue, active === item.id && styles.rowActive, drag?.id === item.id && styles.rowDragging,
-                                lineBefore === item.id && styles.dropBefore, lineAfterLast && n === items.length - 1 && styles.dropAfter].filter(Boolean).join(' ')}
+                                lineBefore === item.id && styles.dropBefore, lineAfterLast && list === items && n === items.length - 1 && styles.dropAfter].filter(Boolean).join(' ')}
                             style={{ '--item': item.colour, ...(drag?.id === item.id ? { transform: `translateY(${drag.dy}px)` } : {}) }}
                             onMouseEnter={() => setActive(item.id)} onMouseLeave={() => setActive((a) => (a === item.id ? null : a))}>
                             <td className={styles.gripCell}>
-                                {onReorder && <button type="button" className={styles.grip} aria-label={`Move ${item.name}: up and down arrows change its place in the order`}
+                                {reorder && <button type="button" className={styles.grip} aria-label={`Move ${item.name}: up and down arrows change its place in the order`}
                                     onPointerDown={(e) => gripDown(e, item)} onPointerMove={gripMove} onPointerUp={() => gripUp(item)} onPointerCancel={() => setDrag(null)}
                                     onKeyDown={(e) => gripKey(e, item)}>
                                     <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
@@ -413,6 +429,22 @@ export function ItemList({ project, active, setActive, onView, onOpen, onShare, 
                 </tbody>
             </table>
         </div>
+    )
+
+    return (
+        <>
+            {items.length > 0 ? table(items, Boolean(onReorder), 'Open items') : <p className={styles.muted}>Everything here is done.</p>}
+            {done.length > 0 && (
+                <section className={styles.doneSection}>
+                    <button type="button" className={styles.doneToggle} aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+                        <span className={styles.doneChevron} aria-hidden="true">{showDone ? '▾' : '▸'}</span>
+                        Done
+                        <span className={styles.doneCount}>{done.length}</span>
+                    </button>
+                    {showDone && table(done, false, 'Done items')}
+                </section>
+            )}
+        </>
     )
 }
 

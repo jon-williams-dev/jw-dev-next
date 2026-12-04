@@ -251,7 +251,7 @@ function KidColumn({ data, kid, day, today, editing, away, onTick, act }) {
                                     {item.name}
                                     {item.routine && editing && <small>{repeatLabel(item.routine.days)}</small>}
                                 </span>
-                                {item.minutes > 0 && <span className={styles.minutes}>+{item.minutes} min</span>}
+                                {item.minutes > 0 && <span className={styles.minutes} title="Screen time"><ScreenIcon />+{item.minutes} min</span>}
                                 {editing && <span className={styles.editHint} aria-hidden="true">✎</span>}
                             </button>
                         )}
@@ -315,14 +315,29 @@ function Celebration({ day, kid, earned }) {
     )
 }
 
+// A game controller: marks minutes as screen time. Drawn, as the Pi may have no emoji font.
+function ScreenIcon() {
+    return (
+        <svg className={styles.screenIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.1a2.5 2.5 0 0 1-4.3.9L14.5 15h-5l-2.1 2.4a2.5 2.5 0 0 1-4.3-.9l-.9-3.1A5 5 0 0 1 7 7Z" />
+            <path d="M7.5 10v3M6 11.5h3" />
+            <circle cx="16" cy="11" r=".6" fill="currentColor" />
+            <circle cx="17.5" cy="13" r=".6" fill="currentColor" />
+        </svg>
+    )
+}
+
 function MinutePicker({ value, onChange }) {
     return (
-        <div className={styles.choices} role="group" aria-label="Screen time">
-            {MINUTE_CHOICES.map((m) => (
-                <button key={m} type="button" aria-pressed={value === m} className={value === m ? styles.chosen : ''} onClick={() => onChange(m)}>
-                    {m ? `+${m} min` : 'None'}
-                </button>
-            ))}
+        <div className={styles.field}>
+            <span className={styles.fieldLabel}><ScreenIcon /> Screen time earned (up to {MAX_SCREEN_MINUTES} min a day)</span>
+            <div className={styles.choices} role="group" aria-label="Screen time earned">
+                {MINUTE_CHOICES.map((m) => (
+                    <button key={m} type="button" aria-pressed={value === m} className={value === m ? styles.chosen : ''} onClick={() => onChange(m)}>
+                        {m ? `+${m} min` : 'None'}
+                    </button>
+                ))}
+            </div>
         </div>
     )
 }
@@ -340,6 +355,7 @@ function RepeatPicker({ value, onChange, day, today, allowOnce = true }) {
     ]
     return (
         <div className={styles.repeat}>
+            <span className={styles.fieldLabel}>Repeat</span>
             <div className={styles.choices} role="group" aria-label="Repeat">
                 {presets.map(([days, label]) => (
                     <button key={label} type="button" aria-pressed={value === days} className={value === days ? styles.chosen : ''} onClick={() => onChange(days)}>{label}</button>
@@ -393,7 +409,7 @@ function AddJob({ data, kid, day, today, items, act }) {
             ) : usual.length > 0 && (
                 <div className={styles.usual}>
                     {usual.map((h) => (
-                        <button key={h.name} type="button" onClick={() => typed(h.name)}>{h.name}{h.minutes > 0 && <small> +{h.minutes}</small>}</button>
+                        <button key={h.name} type="button" onClick={() => typed(h.name)}>{h.name}{h.minutes > 0 && <small> <ScreenIcon />+{h.minutes} min</small>}</button>
                     ))}
                 </div>
             )}

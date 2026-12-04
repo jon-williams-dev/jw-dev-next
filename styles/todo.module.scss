@@ -385,6 +385,9 @@ $phone: 719px;
 
 .minutes {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   padding: 0.15em 0.55em;
   border-radius: 999px;
   background: $bg;
@@ -533,6 +536,26 @@ $phone: 719px;
 
     &:disabled { opacity: 0.4; cursor: default; }
   }
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.fieldLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: $muted;
+  font-size: 0.85rem;
+}
+
+.screenIcon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
 }
 
 .choices,

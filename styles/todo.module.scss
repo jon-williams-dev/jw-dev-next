@@ -80,6 +80,9 @@ $phone: 719px;
   cursor: pointer;
 }
 
+// Edit / Parents sits close beside Earnings.
+.parentButton + .parentButton { margin-left: -0.5rem; }
+
 .parentOn {
   background: $accent;
   border-color: $accent;

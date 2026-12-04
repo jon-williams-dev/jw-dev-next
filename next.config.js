@@ -9,6 +9,7 @@ module.exports = {
   async rewrites() {
     return [
       { source: '/6/en/verbs/single-past', destination: '/6/en/verbs/single-past/index.html' },
+      { source: '/eu-hauptstaedte', destination: '/eu-hauptstaedte/index.html' },
     ]
   },
 }

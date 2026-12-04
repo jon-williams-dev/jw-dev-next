@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EU-Hauptstädte">
+<meta name="theme-color" content="#003399">
+<title>EU-Hauptstädte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: friendly, bright, clear for touch
+   IDEA the EU flag's ring of stars: one gold star lights for every capital you master
+   PICTURE a large study card with the country's flag, beside a ring of 27 stars
+   COLOUR EU blue #003399 band and ground fields, white, gold #ffcc00 accent; night is deep navy
+   TYPE Lexend for display and text (built for reading ease)
+   LAYOUT iPad landscape: ring left, card right; portrait and phone: title, ring strip, card, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#06102b);--ink:light-dark(#0b1533,#eef2ff);--soft:light-dark(#eef2fb,#0d1c45);--line:light-dark(#d5ddf0,#22336a);--blue:#003399;--gold:#ffcc00;--ok:light-dark(#0a7a45,#4fd38f);--bad:light-dark(#c2272d,#ff7a7f);--mute:light-dark(#4a5678,#a9b5d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Lexend,system-ui,sans-serif;overflow-x:clip;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:var(--blue);color:#fff;padding:14px max(4vw,16px,env(safe-area-inset-left,0px)) 0;padding-top:max(14px,env(safe-area-inset-top,0px))}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.tabs{display:flex;gap:4px;margin-top:14px}
+.tabs button{background:none;border:0;color:#cdd8ff;padding:12px 18px;min-height:48px;border-radius:14px 14px 0 0;font-weight:500}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.seg{display:flex;background:rgba(255,255,255,.14);border-radius:999px;padding:4px}
+.seg button{border:0;background:none;color:#fff;border-radius:999px;padding:8px 14px;min-height:44px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--gold);color:#001a55;font-weight:700}
+main{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.4fr);gap:clamp(20px,3vw,40px);padding:clamp(20px,3vw,36px) max(4vw,16px,env(safe-area-inset-right,0px)) max(28px,env(safe-area-inset-bottom,0px));max-width:1240px;margin:0 auto}
+.ringbox{background:var(--blue);color:#fff;border-radius:24px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;align-self:start}
+.ring{width:100%;max-width:340px;aspect-ratio:1}
+.ring svg{width:100%;height:100%;display:block}
+.ring .st{cursor:pointer;transition:transform .2s}
+.ring .st:hover{transform:scale(1.15)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;text-align:center}
+.stats b{display:block;font-size:26px;line-height:1.1}
+.stats span{font-size:13px;color:#cdd8ff}
+.reset{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:12px;padding:8px 14px;min-height:44px;font-size:14px}
+.stage{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:28px;padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;min-height:420px;justify-content:center;position:relative}
+.flag{width:min(300px,70%);aspect-ratio:3/2;border-radius:10px;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.12)}
+.flag svg{width:100%;height:100%;display:block}
+.ask{font-size:15px;color:var(--mute);margin:0}
+.big{font-size:clamp(34px,5.5vw,56px);line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0;text-wrap:balance}
+.ans{font-size:clamp(26px,4vw,40px);font-weight:700;color:var(--blue);margin:0;line-height:1.1}
+:root[data-theme=dark] .ans{color:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ans{color:var(--gold)}}
+.meta{font-size:15px;color:var(--mute);margin:0}
+.reveal{border:2px dashed var(--line);background:var(--bg);border-radius:18px;padding:14px 28px;min-height:64px;font-size:18px;font-weight:500;color:var(--mute)}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.btn{border:0;border-radius:18px;min-height:64px;padding:12px 16px;font-size:18px;font-weight:700}
+.again{background:color-mix(in srgb,var(--bad) 16%,var(--bg));color:var(--bad)}
+.got{background:var(--blue);color:#fff}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.opt{background:var(--bg);border:2px solid var(--line);border-radius:18px;min-height:72px;padding:12px;font-size:19px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}
+.opt .mini{width:36px;flex:none;aspect-ratio:3/2;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.opt .mini svg{width:100%;height:100%;display:block}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--bg))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--bg))}
+.opt:disabled{cursor:default}
+.fb{min-height:28px;font-weight:500;margin:0}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.streak{position:absolute;top:16px;right:18px;font-size:14px;color:var(--mute)}
+.next{background:var(--blue);color:#fff;width:100%}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.item{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:10px 14px;text-align:left;min-height:64px}
+.item .mini{width:54px;aspect-ratio:3/2;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.item .mini svg{width:100%;height:100%;display:block}
+.item b{display:block;font-weight:700;line-height:1.2}
+.item span{font-size:15px;color:var(--mute)}
+.dots{display:flex;gap:3px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--gold)}
+.note{font-size:13px;color:var(--mute);margin:0}
+.modal{position:fixed;inset:0;background:rgba(0,10,40,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal.show{display:flex}
+.modal div{background:var(--bg);border-radius:22px;padding:24px;max-width:360px;display:grid;gap:14px}
+.modal p{margin:0}
+@keyframes pop{0%{transform:scale(.96);opacity:.4}100%{transform:none;opacity:1}}
+.card.anim{animation:pop .25s ease-out}
+@media(prefers-reduced-motion:reduce){.card.anim{animation:none}.ring .st{transition:none}}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.ringbox{flex-direction:row;flex-wrap:wrap;justify-content:center}.ring{max-width:220px}.stats{width:auto;flex:1;min-width:220px}.card{min-height:360px}}
+@media(max-width:480px){.opts{grid-template-columns:minmax(0,1fr)}.opt{min-height:60px}.tabs button{padding:12px 12px}.ring{max-width:180px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>EU-Länder &amp; Hauptstädte</h1>
+    <div class="seg" role="group" aria-label="Fragerichtung">
+      <button id="d-cap" aria-pressed="true">Land → Hauptstadt</button>
+      <button id="d-cty" aria-pressed="false">Hauptstadt → Land</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button id="t-cards" role="tab" aria-selected="true">Lernkarten</button>
+    <button id="t-quiz" role="tab" aria-selected="false">Quiz</button>
+    <button id="t-all" role="tab" aria-selected="false">Alle 27</button>
+  </nav>
+</header>
+<main>
+  <aside class="ringbox">
+    <div class="ring" id="ring" aria-label="Fortschrittsring: ein Stern pro Land"></div>
+    <div class="stats">
+      <div><b id="s-mast">0</b><span>gemeistert</span></div>
+      <div><b id="s-learn">0</b><span>am Lernen</span></div>
+      <div><b id="s-acc">–</b><span>Trefferquote</span></div>
+    </div>
+    <button class="reset" id="reset">Fortschritt zurücksetzen</button>
+  </aside>
+  <section class="stage" id="stage"></section>
+</main>
+<div class="modal" id="modal"><div><p><b>Von vorn beginnen?</b></p><p>Damit werden alle Sterne und deine Trefferquote gelöscht.</p><div class="row"><button class="btn again" id="m-no">Abbrechen</button><button class="btn got" id="m-yes">Zurücksetzen</button></div></div></div>
+<script>
+{
+const C=[
+['Österreich','Wien',1995,{h:['#c8102e','#fff','#c8102e']}],
+['Belgien','Brüssel',1958,{v:['#000','#fdda24','#ef3340']}],
+['Bulgarien','Sofia',2007,{h:['#fff','#00966e','#d62612']}],
+['Kroatien','Zagreb',2013,{h:['#ff0000','#fff','#171796'],x:'hr'}],
+['Zypern','Nikosia',2004,{h:['#fff'],x:'cy'}],
+['Tschechien','Prag',2004,{h:['#fff','#d7141a'],x:'cz'}],
+['Dänemark','Kopenhagen',1973,{h:['#c8102e'],n:'#fff'}],
+['Estland','Tallinn',2004,{h:['#0072ce','#000','#fff']}],
+['Finnland','Helsinki',1995,{h:['#fff'],n:'#002f6c'}],
+['Frankreich','Paris',1958,{v:['#002654','#fff','#ce1126']}],
+['Deutschland','Berlin',1958,{h:['#000','#dd0000','#ffce00']}],
+['Griechenland','Athen',1981,{h:['#0d5eaf','#fff','#0d5eaf','#fff','#0d5eaf','#fff','#0d5eaf','#fff','#0d5eaf'],x:'gr'}],
+['Ungarn','Budapest',2004,{h:['#ce2939','#fff','#477050']}],
+['Irland','Dublin',1973,{v:['#169b62','#fff','#ff883e']}],
+['Italien','Rom',1958,{v:['#009246','#fff','#ce2b37']}],
+['Lettland','Riga',2004,{h:['#9e3039','#9e3039','#fff','#9e3039','#9e3039']}],
+['Litauen','Vilnius',2004,{h:['#fdb913','#006a44','#c1272d']}],
+['Luxemburg','Luxemburg',1958,{h:['#ed2939','#fff','#00a1de']}],
+['Malta','Valletta',2004,{v:['#fff','#cf142b'],x:'mt'}],
+['Niederlande','Amsterdam',1958,{h:['#ae1c28','#fff','#21468b']}],
+['Polen','Warschau',2004,{h:['#fff','#dc143c']}],
+['Portugal','Lissabon',1986,{v:['#006600','#006600','#ff0000','#ff0000','#ff0000'],x:'pt'}],
+['Rumänien','Bukarest',2007,{v:['#002b7f','#fcd116','#ce1126']}],
+['Slowakei','Bratislava',2004,{h:['#fff','#0b4ea2','#ee1c25'],x:'sk'}],
+['Slowenien','Ljubljana',2004,{h:['#fff','#005da4','#ed1c24'],x:'si'}],
+['Spanien','Madrid',1986,{h:['#aa151b','#f1bf00','#f1bf00','#aa151b']}],
+['Schweden','Stockholm',1995,{h:['#006aa7'],n:'#fecc02'}]
+];
+C.sort((a,b)=>a[0].localeCompare(b[0],'de'));
+const N=C.length;
+const W=300,H=200;
+function flag(i){
+  const f=C[i][3];let s='';
+  if(f.h){const k=f.h.length;f.h.forEach((c,j)=>s+=`<rect x="0" y="${H*j/k}" width="${W}" height="${H/k+.5}" fill="${c}"/>`)}
+  if(f.v){const k=f.v.length;f.v.forEach((c,j)=>s+=`<rect x="${W*j/k}" y="0" width="${W/k+.5}" height="${H}" fill="${c}"/>`)}
+  if(f.n)s+=`<rect x="0" y="80" width="${W}" height="40" fill="${f.n}"/><rect x="85" y="0" width="40" height="${H}" fill="${f.n}"/>`;
+  const x=f.x;
+  if(x==='cz')s+=`<path d="M0 0L150 100L0 200Z" fill="#11457e"/>`;
+  if(x==='gr')s+=`<rect width="111" height="111" fill="#0d5eaf"/><rect x="44" width="23" height="111" fill="#fff"/><rect y="44" width="111" height="23" fill="#fff"/>`;
+  if(x==='mt')s+=`<g transform="translate(26 22)"><rect x="10" width="14" height="34" fill="#c0c0c0" stroke="#cf142b" stroke-width="1.5"/><rect y="10" width="34" height="14" fill="#c0c0c0" stroke="#cf142b" stroke-width="1.5"/></g>`;
+  if(x==='pt')s+=`<circle cx="120" cy="100" r="40" fill="none" stroke="#ffe000" stroke-width="10"/><path d="M98 76h44v34a22 22 0 0 1-44 0Z" fill="#ff0000" stroke="#fff" stroke-width="6"/>`;
+  if(x==='cy')s+=`<path d="M70 92c20-14 60-28 100-26 22 1 40-8 62-22-6 14-18 22-24 32 10 6 4 16-12 20-22 6-40 2-58 10-24 10-50 6-68-14Z" fill="#d57800"/><path d="M110 150q40 18 80 0M110 150q-6-8 4-12M130 156q-4-10 6-12M170 156q4-10-6-12M190 150q6-8-4-12" stroke="#4e5b31" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  if(x==='hr'){let q='';for(let r=0;r<5;r++)for(let c=0;c<5;c++)q+=`<rect x="${126+c*10}" y="${68+r*10}" width="10" height="10" fill="${(r+c)%2?'#fff':'#ff0000'}"/>`;s+=`<path d="M124 66h52v54q0 26-26 32q-26-6-26-32Z" fill="#fff" stroke="#ff0000" stroke-width="3"/>${q}`}
+  if(x==='sk')s+=`<path d="M70 48h70v70q0 32-35 46q-35-14-35-46Z" fill="#ee1c25" stroke="#fff" stroke-width="5"/><path d="M101 60h8v74h-8zM88 78h34v7H88zM84 96h42v7H84z" fill="#fff"/><path d="M76 138q8-14 18-6q11-16 22 0q10-8 18 6q-10 18-29 24q-19-6-29-24Z" fill="#0b4ea2"/>`;
+  if(x==='si')s+=`<path d="M62 36h42v38q0 18-21 26q-21-8-21-26Z" fill="#005da4" stroke="#ed1c24" stroke-width="3"/><path d="M66 78l9-14 8 10 8-10 9 14q-6 10-17 14q-11-4-17-14Z" fill="#fff"/><path d="M75 46l2 3-2 3-2-3zM91 46l2 3-2 3-2-3zM83 52l2 3-2 3-2-3z" fill="#ffdd00"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${s}</svg>`;
+}
+const K='eu-hauptstaedte-v1';
+let st={sc:Array(N).fill(0),seen:Array(N).fill(0),right:0,total:0,dir:'cap',tab:'cards',streak:0};
+try{const d=window.claude?.hot?.data||JSON.parse(localStorage.getItem(K)||'null');if(d&&d.sc&&d.sc.length===N)st=Object.assign(st,d)}catch(e){}
+window.claude?.hot?.snapshot?.(()=>st);
+function save(){try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}
+let cur=-1,last=-1,shown=false,locked=false;
+const $=id=>document.getElementById(id);
+const stage=$('stage');
+function pick(){
+  let w=C.map((_,i)=>i===last?0:(4-st.sc[i])**2),t=w.reduce((a,b)=>a+b,0),r=Math.random()*t;
+  for(let i=0;i<N;i++){r-=w[i];if(r<=0)return i}
+  return (last+1)%N;
+}
+function starPath(cx,cy,R){let p='';for(let k=0;k<10;k++){const r=k%2?R*.42:R,a=-Math.PI/2+k*Math.PI/5;p+=(k?'L':'M')+(cx+r*Math.cos(a)).toFixed(1)+' '+(cy+r*Math.sin(a)).toFixed(1)}return p+'Z'}
+function ring(){
+  const S=300,Rr=118;let g=`<circle cx="150" cy="150" r="${Rr}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>`;
+  C.forEach((c,i)=>{const a=-Math.PI/2+i*2*Math.PI/N,x=150+Rr*Math.cos(a),y=150+Rr*Math.sin(a),s=st.sc[i];
+    const fill=s>=3?'#ffcc00':s>0?'rgba(255,204,0,.45)':'rgba(255,255,255,.18)';
+    g+=`<path class="st" data-i="${i}" style="transform-origin:${x}px ${y}px" d="${starPath(x,y,s>=3?15:12)}" fill="${fill}"><title>${c[0]}: ${s>=3?'gemeistert':s>0?'am Lernen':'noch nicht'}</title></path>`});
+  const m=st.sc.filter(s=>s>=3).length;
+  g+=`<text x="150" y="152" text-anchor="middle" fill="#fff" font-size="64" font-weight="700" font-family="Lexend,sans-serif">${m}</text><text x="150" y="186" text-anchor="middle" fill="#cdd8ff" font-size="17" font-family="Lexend,sans-serif">von ${N} Sternen</text>`;
+  $('ring').innerHTML=`<svg viewBox="0 0 ${S} ${S}">${g}</svg>`;
+  $('s-mast').textContent=m;
+  $('s-learn').textContent=st.sc.filter(s=>s>0&&s<3).length;
+  $('s-acc').textContent=st.total?Math.round(100*st.right/st.total)+'%':'–';
+}
+function mark(i,ok){
+  st.total++;if(ok){st.right++;st.sc[i]=Math.min(3,st.sc[i]+1);st.streak++}else{st.sc[i]=0;st.streak=0}
+  st.seen[i]++;save();ring();
+}
+function q(i){return st.dir==='cap'?{ask:'Wie heißt die Hauptstadt?',big:C[i][0],ans:C[i][1]}:{ask:'Hauptstadt von welchem Land?',big:C[i][1],ans:C[i][0]}}
+function anim(){const c=stage.querySelector('.card');if(c){c.classList.remove('anim');void c.offsetWidth;c.classList.add('anim')}}
+function cards(i){
+  if(i!=null)cur=i;else{cur=pick()}last=cur;shown=false;
+  const x=q(cur),c=C[cur];
+  stage.innerHTML=`<div class="card"><span class="streak">${st.streak?'Serie '+st.streak:''}</span>
+   <div class="flag">${st.dir==='cap'?flag(cur):flag(cur)}</div>
+   <p class="ask">${x.ask}</p><p class="big">${x.big}${st.dir==='cap'?'':''}</p>
+   <button class="reveal" id="rv">Tippen für die Antwort</button></div>
+   <div class="row"><button class="btn again" id="b-no">Noch am Lernen</button><button class="btn got" id="b-ok">Wusste ich</button></div>
+   <p class="note">Tippe auf einen Stern im Ring, um dieses Land zu lernen. Die Flaggen sind vereinfachte Zeichnungen.</p>`;
+  if(st.dir==='cty')stage.querySelector('.flag').style.filter='blur(14px)';
+  $('rv').onclick=()=>show();
+  $('b-no').onclick=()=>{if(!shown)show();else{mark(cur,false);cards()}};
+  $('b-ok').onclick=()=>{if(!shown)show();else{mark(cur,true);cards()}};
+  anim();
+}
+function show(){
+  shown=true;const c=C[cur],x=q(cur);
+  const fl=stage.querySelector('.flag');fl.style.filter='';
+  $('rv').outerHTML=`<p class="ans">${x.ans}</p><p class="meta">EU-Mitglied seit ${c[2]}</p>`;
+}
+function quiz(){
+  cur=pick();last=cur;locked=false;
+  const x=q(cur),pool=C.map((_,i)=>i).filter(i=>i!==cur&&C[i][1]!==C[cur][1]).sort(()=>Math.random()-.5).slice(0,3);
+  const opts=[cur,...pool].sort(()=>Math.random()-.5);
+  const lab=i=>st.dir==='cap'?C[i][1]:`<span class="mini">${flag(i)}</span>${C[i][0]}`;
+  stage.innerHTML=`<div class="card"><span class="streak">${st.streak?'Serie '+st.streak:''}</span>
+   ${st.dir==='cap'?`<div class="flag">${flag(cur)}</div>`:''}
+   <p class="ask">${x.ask}</p><p class="big">${x.big}</p>
+   <div class="opts">${opts.map(i=>`<button class="opt" data-i="${i}">${lab(i)}</button>`).join('')}</div>
+   <p class="fb" id="fb" aria-live="polite"></p></div>
+   <button class="btn next" id="nx">Überspringen</button>`;
+  stage.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(b));
+  $('nx').onclick=()=>{if(!locked){mark(cur,false)}quiz()};
+  anim();
+}
+function answer(b){
+  if(locked)return;locked=true;
+  const i=+b.dataset.i,ok=i===cur;
+  stage.querySelectorAll('.opt').forEach(o=>{o.disabled=true;if(+o.dataset.i===cur)o.classList.add('right')});
+  if(!ok)b.classList.add('wrong');
+  mark(cur,ok);
+  const fb=$('fb');
+  fb.className='fb '+(ok?'ok':'no');
+  fb.textContent=ok?(st.sc[cur]>=3?`Richtig! ${C[cur][0]} bekommt einen goldenen Stern.`:'Richtig!'):`Leider falsch. Richtig ist: ${C[cur][0]} – ${C[cur][1]}.`;
+  stage.querySelector('.streak').textContent=st.streak?'Serie '+st.streak:'';
+  $('nx').textContent='Nächste Frage';
+}
+function all(){
+  stage.innerHTML=`<div class="list">${C.map((c,i)=>`<button class="item" data-i="${i}"><span class="mini">${flag(i)}</span><span><b>${c[0]}</b><span>${c[1]}</span></span><span class="dots" aria-label="${st.sc[i]} von 3">${[0,1,2].map(k=>`<i class="${k<st.sc[i]?'on':''}"></i>`).join('')}</span></button>`).join('')}</div>
+  <p class="note">Goldene Punkte: richtige Antworten in Folge (drei ergeben einen Stern). Tippe auf ein Land, um es zu lernen. Die Flaggen sind vereinfachte Zeichnungen.</p>`;
+  stage.querySelectorAll('.item').forEach(b=>b.onclick=()=>{setTab('cards',+b.dataset.i)});
+}
+function render(i){
+  if(st.tab==='cards')cards(i);else if(st.tab==='quiz')quiz();else all();
+}
+function setTab(t,i){
+  st.tab=t;save();
+  [['cards','t-cards'],['quiz','t-quiz'],['all','t-all']].forEach(([k,id])=>$(id).setAttribute('aria-selected',k===t));
+  render(i);
+}
+function setDir(d){st.dir=d;save();$('d-cap').setAttribute('aria-pressed',d==='cap');$('d-cty').setAttribute('aria-pressed',d==='cty');if(st.tab!=='all')render(st.tab==='cards'?cur:undefined)}
+$('t-cards').onclick=()=>setTab('cards');
+$('t-quiz').onclick=()=>setTab('quiz');
+$('t-all').onclick=()=>setTab('all');
+$('d-cap').onclick=()=>setDir('cap');
+$('d-cty').onclick=()=>setDir('cty');
+$('ring').addEventListener('click',e=>{const s=e.target.closest('.st');if(s)setTab('cards',+s.dataset.i)});
+$('reset').onclick=()=>$('modal').classList.add('show');
+$('m-no').onclick=()=>$('modal').classList.remove('show');
+$('m-yes').onclick=()=>{st.sc=Array(N).fill(0);st.seen=Array(N).fill(0);st.right=0;st.total=0;st.streak=0;save();$('modal').classList.remove('show');ring();render()};
+document.addEventListener('keydown',e=>{
+  if($('modal').classList.contains('show'))return;
+  if(st.tab==='cards'){if(e.key===' '&&!shown){e.preventDefault();show()}else if(shown&&(e.key==='ArrowRight'||e.key==='1'))$('b-ok').click();else if(shown&&(e.key==='ArrowLeft'||e.key==='2'))$('b-no').click()}
+  if(st.tab==='quiz'){const n=+e.key;if(n>=1&&n<=4)stage.querySelectorAll('.opt')[n-1]?.click();if(e.key==='Enter')$('nx').click()}
+});
+$('d-cap').setAttribute('aria-pressed',st.dir==='cap');$('d-cty').setAttribute('aria-pressed',st.dir==='cty');
+ring();setTab(st.tab||'cards');
+}
+</script>
+</body>
+</html>

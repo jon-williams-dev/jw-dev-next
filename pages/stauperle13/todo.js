@@ -111,6 +111,11 @@ export default function Todo() {
     const [unlockedHere, setUnlockedHere] = useState(false) // the hallway screen: PIN entered, not locked again
     const [notice, setNotice] = useState(null)
     const [earnings, setEarnings] = useState(false) // the Earnings overview instead of the lists
+    const [printer, setPrinter] = useState(false) // a receipt printer on this server (the hallway Pi's)
+    const [printing, setPrinting] = useState(false)
+    useEffect(() => {
+        kioskFetch('/api/print', { cache: 'no-store' }).then((r) => r.json()).then((b) => setPrinter(Boolean(b.printer))).catch(() => { })
+    }, [])
 
     useEffect(() => {
         const hallway = isKioskMode()
@@ -161,6 +166,9 @@ export default function Todo() {
     )
     const actions = (
         <>
+            {printer && !earnings && !past && (
+                <button type="button" className={`${styles.parentButton} ${printing ? styles.parentOn : ''}`} onClick={() => setPrinting(!printing)}>Print</button>
+            )}
             <button type="button" className={`${styles.parentButton} ${earnings ? styles.parentOn : ''}`} onClick={() => { setEarnings(!earnings); setEditing(false) }}>
                 {earnings ? 'Lists' : 'Earnings'}
             </button>
@@ -186,6 +194,10 @@ export default function Todo() {
                         onUnlock={async (pin) => { setParentKey(pin, !kiosk); setUnlockedHere(kiosk); await load(); setUnlocking(false); setEditing(true) }}
                         onCancel={() => setUnlocking(false)}
                     />
+                )}
+
+                {printing && data && !earnings && !past && (
+                    <PrintLists data={data} day={shown} today={today} onClose={() => setPrinting(false)} />
                 )}
 
                 {!data && <p className={styles.center}>{error ? `${error.message}, retrying…` : 'Loading…'}</p>}
@@ -226,6 +238,56 @@ export default function Todo() {
                 {notice && <div className={styles.notice} role="status">{notice}</div>}
             </div>
         </KioskLayout>
+    )
+}
+
+// Prints the day's lists on the hallway's receipt printer, a slip per child, to take away and tick.
+function PrintLists({ data, day, today, onClose }) {
+    const lists = data.kids.map((k) => ({ kid: k, items: dayList(data, day, k.id) }))
+    const [chosen, setChosen] = useState(() => new Set(lists.filter((l) => l.items.length).map((l) => l.kid.id)))
+    const [status, setStatus] = useState(null)
+    const toggle = (id) => setChosen((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n })
+    const print = async () => {
+        setStatus('printing')
+        const date = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+        const body = {
+            what: 'todo',
+            day: day === today ? `Today, ${date}` : date,
+            lists: lists.filter((l) => chosen.has(l.kid.id)).map((l) => ({
+                name: l.kid.name,
+                streak: day === today ? progressOf(data, l.kid.id, today).streak : 0,
+                items: l.items.map((i) => ({ name: i.name, minutes: i.minutes, done: i.done })),
+            })),
+        }
+        try {
+            const res = await kioskFetch('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            const answer = await res.json().catch(() => ({}))
+            setStatus(res.ok ? 'printed' : answer.error || 'That didn’t print')
+        } catch {
+            setStatus('Couldn’t reach the printer')
+        }
+    }
+    return (
+        <div className={styles.unlock}>
+            <div className={styles.printKids}>
+                <span>Print {inSentence(day, today)}’s list for</span>
+                <div>
+                    {lists.map(({ kid, items }) => (
+                        <button key={kid.id} type="button" style={{ '--kid': kid.colour }} aria-pressed={chosen.has(kid.id)}
+                            className={`${styles.kidChip} ${chosen.has(kid.id) ? styles.kidChipOn : ''}`} onClick={() => toggle(kid.id)}>
+                            {kid.name}<small>{items.length}</small>
+                        </button>
+                    ))}
+                </div>
+            </div>
+            <div className={styles.unlockButtons}>
+                {status && status !== 'printing' && <span className={status === 'printed' ? styles.printed : styles.danger} role="status">{status === 'printed' ? 'Printed ✓' : status}</span>}
+                <button type="button" onClick={onClose}>{status === 'printed' ? 'Close' : 'Cancel'}</button>
+                <button type="button" className={styles.primary} onClick={print} disabled={!chosen.size || status === 'printing'}>
+                    {status === 'printing' ? 'Printing…' : status === 'printed' ? 'Print again' : 'Print'}
+                </button>
+            </div>
+        </div>
     )
 }
 

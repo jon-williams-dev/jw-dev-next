@@ -760,6 +760,15 @@ $touch: 56px;
   }
 }
 
+.printStatus,
+.printError {
+  align-self: center;
+  font-size: 1rem;
+}
+
+.printStatus { color: $accent; }
+.printError { color: $danger; }
+
 .printActions {
   display: flex;
   flex-wrap: wrap;

@@ -392,6 +392,24 @@ function PrintDialog({ items, order, byAisle: aisleView, onClose }) {
         try { localStorage.setItem(PAPER_STORAGE, String(p)) } catch { }
     }
     const now = useMemo(() => new Date(), [])
+    // A printer plugged into this server (the hallway Pi's) prints the list itself, straight away;
+    // elsewhere it's the browser's print dialog.
+    const [printer, setPrinter] = useState(false)
+    const [status, setStatus] = useState(null) // 'printing', 'printed' or an error
+    useEffect(() => {
+        kioskFetch('/api/print', { cache: 'no-store' }).then((r) => r.json()).then((b) => setPrinter(Boolean(b.printer))).catch(() => { })
+    }, [])
+    const print = async () => {
+        if (!printer) return window.print()
+        setStatus('printing')
+        try {
+            const res = await kioskFetch('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ byAisle, paper }) })
+            const body = await res.json().catch(() => ({}))
+            setStatus(res.ok ? 'printed' : body.error || 'That didn’t print')
+        } catch {
+            setStatus('Couldn’t reach the printer')
+        }
+    }
     const text = receiptText(items, order, { byAisle, columns: PAPERS[paper].columns, now })
     const copy = async () => {
         try {
@@ -433,7 +451,10 @@ function PrintDialog({ items, order, byAisle: aisleView, onClose }) {
                     <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy as text'}</button>
                     {canShare && <button type="button" onClick={share}>Share…</button>}
                     <span className={styles.spacer} />
-                    <button type="button" className={styles.primary} onClick={() => window.print()}>Print</button>
+                    {status && status !== 'printing' && <span className={status === 'printed' ? styles.printStatus : styles.printError} role="status">{status === 'printed' ? 'Printed ✓' : status}</span>}
+                    <button type="button" className={styles.primary} onClick={print} disabled={status === 'printing'}>
+                        {status === 'printing' ? 'Printing…' : status === 'printed' ? 'Print again' : 'Print'}
+                    </button>
                 </div>
             </div>
             {/* What actually prints: on its own, outside the kiosk's fixed full-screen layout. */}

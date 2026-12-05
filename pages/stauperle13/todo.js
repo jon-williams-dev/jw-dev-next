@@ -72,16 +72,18 @@ function useTodo() {
 function useArchive(day, today) {
     const [days, setDays] = useState({})
     const past = Boolean(day && today && day < today)
+    const [version, setVersion] = useState(0)
+    const reload = useCallback(() => setVersion((v) => v + 1), [])
     useEffect(() => {
-        if (!past || days[day]) return
+        if (!past || (days[day] && days[day].version === version)) return
         let live = true
         kioskFetch(`${API}?day=${day}`, { cache: 'no-store' })
             .then((res) => (res.ok ? res.json() : Promise.reject(new Error())))
-            .then((body) => { if (live) setDays((d) => ({ ...d, [day]: body })) })
-            .catch(() => { if (live) setDays((d) => ({ ...d, [day]: { failed: true } })) })
+            .then((body) => { if (live) setDays((d) => ({ ...d, [day]: { ...body, version } })) })
+            .catch(() => { if (live) setDays((d) => ({ ...d, [day]: { ...d[day], failed: !d[day], version } })) })
         return () => { live = false }
-    }, [past, day, days])
-    return past ? days[day] || null : null
+    }, [past, day, days, version])
+    return [past ? days[day] || null : null, reload]
 }
 
 // The first day anything was on the lists: how far back the archive goes.
@@ -89,7 +91,7 @@ const firstDayOf = (data) => [...data.days, ...(data.earnedBefore || []), ...dat
     .reduce((first, x) => (x.day < first ? x.day : first), data.today)
 
 // "today", "tomorrow", else "Wed 9 Dec", for the middle of a sentence.
-const inSentence = (day, today) => { const label = dayLabel(day, today); return day <= addDays(today, 1) ? label.toLowerCase() : label }
+const inSentence = (day, today) => { const label = dayLabel(day, today); return [addDays(today, -1), today, addDays(today, 1)].includes(day) ? label.toLowerCase() : label }
 
 // The same joke all day for the same child, a different one tomorrow.
 const JOKES = JOKE_SETS.filter((s) => s.id === 'classic' || s.id === 'witze').flatMap((s) => s.jokes)
@@ -133,7 +135,7 @@ export default function Todo() {
     const first = data ? firstDayOf(data) : today
     const shown = day && today && day >= first ? day : today
     const past = shown < today
-    const archived = useArchive(shown, today)
+    const [archived, reloadArchive] = useArchive(shown, today)
     const parent = Boolean(data?.parent) && (!kiosk || unlockedHere)
     const lock = () => { setEditing(false); if (kiosk) { setParentKey('', false); setUnlockedHere(false); load() } }
     // A PIN that stopped working (changed on the server) leaves editing.
@@ -193,7 +195,7 @@ export default function Todo() {
                 {data && !earnings && (
                     <>
                         <DayPicker today={today} first={first} day={shown} onDay={setDay} />
-                        {past && <p className={styles.archiveNote}>{archived?.failed ? 'Couldn’t load this day, try again in a moment.' : !archived ? 'Loading…' : 'How this day went. Days gone by can’t be changed.'}</p>}
+                        {past && <p className={styles.archiveNote}>{archived?.failed ? 'Couldn’t load this day, try again in a moment.' : !archived ? 'Loading…' : editing && parent ? 'Tap a job to tick it off or untick it, ✎ to change it.' : 'How this day went.'}</p>}
                         {editing && parent && !past && <PocketMoneyRate centsPer30={data.centsPer30} act={act} />}
                         <nav className={styles.kidChips} aria-label="Whose list">
                             {data.kids.map((k) => {
@@ -212,6 +214,7 @@ export default function Todo() {
                         <div className={styles.board}>
                             {past ? archived?.kids && data.kids.map((k) => (
                                 <PastColumn key={k.id} data={data} kid={k} day={shown} today={today} away={k.id !== kid}
+                                    editing={editing && parent} act={async (body) => { const answer = await act(body); reloadArchive(); return answer }}
                                     past={archived.kids.find((a) => a.id === k.id) || { items: [], total: 0, done: 0 }} />
                             )) : data.kids.map((k) => (
                                 <KidColumn key={k.id} data={data} kid={k} day={shown} today={today} editing={editing && parent}
@@ -334,7 +337,8 @@ function KidColumn({ data, kid, day, today, editing, away, onTick, act }) {
 }
 
 // A day gone by, read-only: what was on the list, what got ticked off and what it earned.
-function PastColumn({ data, kid, day, today, away, past }) {
+function PastColumn({ data, kid, day, today, away, past, editing, act }) {
+    const [open, setOpen] = useState(null) // id of the job being changed
     const { items, total, done } = past
     const raw = items.filter((i) => i.done).reduce((sum, i) => sum + i.minutes, 0)
     const earned = Math.min(MAX_SCREEN_MINUTES, raw)
@@ -366,17 +370,38 @@ function PastColumn({ data, kid, day, today, away, past }) {
                 </div>
             )}
             <ul className={styles.items}>
-                {items.map((item) => (
-                    <li key={item.id}>
-                        <div className={`${styles.item} ${item.done ? styles.done : styles.missed}`}>
+                {items.map((item) => {
+                    const row = (
+                        <>
                             <span className={styles.check} aria-hidden="true">{item.done ? '✓' : ''}</span>
                             <span className={styles.itemName}>{item.name}{!item.done && <small>not done</small>}</span>
                             {item.minutes > 0 && <span className={styles.minutes} title="Screen time"><ScreenIcon />+{item.minutes} min</span>}
-                        </div>
-                    </li>
-                ))}
+                        </>
+                    )
+                    return (
+                        <li key={item.id}>
+                            {editing && open === item.id ? (
+                                <JobEditor item={item} day={day} today={today} past
+                                    onCancel={() => setOpen(null)}
+                                    onSave={async (body) => { setOpen(null); await act({ action: 'edit', id: item.id, day, ...body, scope: 'day' }) }}
+                                    onRemove={async () => { setOpen(null); await act({ action: 'remove', id: item.id, day, kid: kid.id, scope: 'day' }) }} />
+                            ) : editing ? (
+                                <div className={styles.pastRow}>
+                                    <button type="button" className={`${styles.item} ${item.done ? styles.done : styles.missed}`} aria-pressed={item.done}
+                                        onClick={() => act({ action: 'tick', day, kid: kid.id, itemId: item.id, done: !item.done })}>
+                                        {row}
+                                    </button>
+                                    <button type="button" className={styles.pastEdit} aria-label={`Change ${item.name}`} onClick={() => setOpen(item.id)}>✎</button>
+                                </div>
+                            ) : (
+                                <div className={`${styles.item} ${item.done ? styles.done : styles.missed}`}>{row}</div>
+                            )}
+                        </li>
+                    )
+                })}
             </ul>
             {!items.length && <p className={styles.empty}>Nothing on this day.</p>}
+            {editing && <AddJob data={data} kid={kid} day={day} today={today} items={items} act={act} />}
         </section>
     )
 }
@@ -646,7 +671,7 @@ function AddJob({ data, kid, day, today, items, act }) {
             {name.trim() ? (
                 <>
                     <MinutePicker value={minutes} onChange={setMinutes} />
-                    <RepeatPicker value={days} day={day} today={today} onChange={setDays} />
+                    {day >= today && <RepeatPicker value={days} day={day} today={today} onChange={setDays} />}
                     {days && <p className={styles.hint}>Repeats {repeatLabel(days)}, from {inSentence(day, today)}.{days[weekdayOf(day)] !== '1' && ` Not on ${WEEKDAYS[weekdayOf(day)]}s, so not on this list.`}</p>}
                 </>
             ) : usual.length > 0 && (
@@ -660,7 +685,9 @@ function AddJob({ data, kid, day, today, items, act }) {
     )
 }
 
-function JobEditor({ item, day, today, onSave, onRemove, onCancel }) {
+// On a day gone by (`past`) a change is for that day only, and a job no longer on the lists can
+// only be taken off.
+function JobEditor({ item, day, today, past = false, onSave, onRemove, onCancel }) {
     const [name, setName] = useState(item.name)
     const [minutes, setMinutes] = useState(item.minutes)
     const [days, setDays] = useState(item.routine?.days || '')
@@ -669,9 +696,13 @@ function JobEditor({ item, day, today, onSave, onRemove, onCancel }) {
 
     return (
         <form className={styles.editor} onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name, minutes, days: item.routine && scope === 'all' ? days : undefined, scope }) }}>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Job" autoFocus />
-            <MinutePicker value={minutes} onChange={setMinutes} />
-            {item.routine && (
+            {past && item.onList === false ? <p className={styles.hint}>{item.name} isn’t on the lists any more, so it can only be taken off this day.</p> : (
+                <>
+                    <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Job" autoFocus />
+                    <MinutePicker value={minutes} onChange={setMinutes} />
+                </>
+            )}
+            {item.routine && !past && (
                 <>
                     <div className={styles.choices} role="group" aria-label="Change">
                         <button type="button" aria-pressed={scope === 'all'} className={scope === 'all' ? styles.chosen : ''} onClick={() => setScope('all')}>Every time</button>
@@ -681,11 +712,13 @@ function JobEditor({ item, day, today, onSave, onRemove, onCancel }) {
                 </>
             )}
             <div className={styles.editorButtons}>
-                <button type="submit" className={styles.primary} disabled={!name.trim()}>Save</button>
+                {!(past && item.onList === false) && <button type="submit" className={styles.primary} disabled={!name.trim()}>Save</button>}
                 <button type="button" onClick={onCancel}>Cancel</button>
             </div>
             <div className={styles.editorButtons}>
-                {item.routine ? (
+                {past ? (
+                    <button type="button" className={styles.danger} onClick={() => onRemove('day')}>Take off {inSentence(day, today)}</button>
+                ) : item.routine ? (
                     <>
                         <button type="button" className={styles.danger} onClick={() => onRemove('day')}>Skip {inSentence(day, today)}</button>
                         <button type="button" className={styles.danger} onClick={() => onRemove('all')}>Stop repeating</button>

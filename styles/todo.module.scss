@@ -539,7 +539,7 @@ $phone: 719px;
 .itemName {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 
   small {
     margin-left: 0.4rem;
@@ -588,6 +588,23 @@ $phone: 719px;
   .check { opacity: 0.4; }
   .itemName { color: $muted; }
   .minutes { opacity: 0.5; }
+}
+
+.pastRow {
+  display: flex;
+  gap: 0.4rem;
+
+  > .item { flex: 1; min-width: 0; }
+}
+
+.pastEdit {
+  flex: none;
+  width: $touch;
+  border: 0;
+  border-radius: 16px;
+  background: $surface-active;
+  color: $muted;
+  font-size: 1.2rem;
 }
 
 .pastStar {

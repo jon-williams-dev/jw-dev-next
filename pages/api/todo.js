@@ -11,7 +11,10 @@
 //   GET  ?summary=1                     { today, left, total }  (for the home screen's tile)
 //   GET                                 { today, parent, kids, routines, tasks, skips, done, history, days }
 //   GET  ?day=YYYY-MM-DD (a past day)   { day, kids: [{ id, items, total, done }] }  (the archive)
-//   POST { action: 'tick', day, kid, itemId, done }                 anyone (today only)
+//
+// Parents can change days gone by too: tick off or untick, add a one-day job, change or remove a
+// job for that day only. That day's counts (for streaks and stars) are worked out again after.
+//   POST { action: 'tick', day, kid, itemId, done }                 anyone today, parents on days gone by
 //   POST { action: 'spend', kid, minutes }                         anyone: use banked screen time today
 //   POST { action: 'unspend', id }                                  anyone: undo today's spending
 //   POST { action: 'cashout', kid, minutes }                       anyone: swap banked minutes for pocket money
@@ -115,7 +118,7 @@ async function everything(today) {
 // jobs come from what was written down when ticking (so later edits and removals don't change
 // them); the rest are the routines and one-day jobs that fell on that day. The counts are the ones
 // written down that day, where there are any.
-async function archive(day) {
+async function dayData(day) {
     const [kids, routines, tasks, skips, done, days] = await database().batch([
         'SELECT id FROM todo_kids ORDER BY id',
         'SELECT id, kid, name, minutes, days, starts FROM todo_routines ORDER BY created',
@@ -130,18 +133,42 @@ async function archive(day) {
         skips: skips.rows.map((r) => ({ routineId: r.routine_id, day: r.day })),
         done: [],
     }
+    // One child's list that day: ticked jobs as they were when ticked, then the rest. `onList` is
+    // false for a ticked job no longer on the lists (its routine stopped since).
+    const itemsOf = (kid) => {
+        const list = dayList(data, day, kid)
+        const listed = new Map(list.map((i) => [i.id, i]))
+        const ticked = done.rows.filter((r) => Number(r.kid) === kid).map((r) => ({
+            id: r.item_id, name: r.name, minutes: Number(r.minutes), done: true, routine: Boolean(listed.get(r.item_id)?.routine), onList: listed.has(r.item_id),
+        }))
+        const tickedIds = new Set(ticked.map((i) => i.id))
+        const rest = list.filter((i) => !tickedIds.has(i.id)).map((i) => ({ id: i.id, name: i.name, minutes: i.minutes, done: false, routine: Boolean(i.routine), onList: true }))
+        return [...ticked, ...rest]
+    }
+    return { kids: kids.rows.map((k) => Number(k.id)), itemsOf, counts: days.rows }
+}
+
+async function archive(day) {
+    const { kids, itemsOf, counts } = await dayData(day)
     return {
         day,
-        kids: kids.rows.map((k) => {
-            const kid = Number(k.id)
-            const ticked = done.rows.filter((r) => Number(r.kid) === kid).map((r) => ({ id: r.item_id, name: r.name, minutes: Number(r.minutes), done: true }))
-            const tickedIds = new Set(ticked.map((i) => i.id))
-            const notDone = dayList(data, day, kid).filter((i) => !tickedIds.has(i.id)).map(({ id, name, minutes }) => ({ id, name, minutes, done: false }))
-            const items = [...ticked, ...notDone]
-            const row = days.rows.find((r) => Number(r.kid) === kid)
-            return { id: kid, items, total: row ? Number(row.total) : items.length, done: row ? Number(row.done) : ticked.length }
+        kids: kids.map((kid) => {
+            const items = itemsOf(kid)
+            const row = counts.find((r) => Number(r.kid) === kid)
+            return { id: kid, items, total: row ? Number(row.total) : items.length, done: row ? Number(row.done) : items.filter((i) => i.done).length }
         }),
     }
+}
+
+// After a parent changed a day gone by: that child's counts for the day, worked out again.
+async function resettle(day, kid, today) {
+    if (!(day < today) || !kid) return
+    const { itemsOf } = await dayData(day)
+    const items = itemsOf(kid)
+    const done = items.filter((i) => i.done).length
+    await database().execute(items.length
+        ? { sql: 'INSERT INTO todo_days (day, kid, total, done) VALUES (?, ?, ?, ?) ON CONFLICT (day, kid) DO UPDATE SET total = excluded.total, done = excluded.done', args: [day, kid, items.length, done] }
+        : { sql: 'DELETE FROM todo_days WHERE day = ? AND kid = ?', args: [day, kid] })
 }
 
 // Writes down how today stands for each child, where it's changed since last time.
@@ -176,7 +203,7 @@ const taskById = async (id) => (await database().execute({ sql: 'SELECT id, kid,
 // Something a request names: a routine or a one-day task, with the day it's about.
 async function target(body, today) {
     const day = isDay(body.day) ? body.day : null
-    if (!day || day < today || day > addDays(today, DAYS_AHEAD)) return { error: 'Pick today or a day coming up' }
+    if (!day || day > addDays(today, DAYS_AHEAD)) return { error: 'Pick a day' }
     const routine = await routineById(body.id)
     if (routine) return { day, routine }
     const task = await taskById(body.id)
@@ -184,20 +211,26 @@ async function target(body, today) {
     return { error: 'That isn’t on the list any more' }
 }
 
-async function tick(body, today) {
-    if (body.day !== today) return [400, { error: 'Only today’s jobs can be ticked off' }]
+async function tick(body, today, parent) {
+    const day = isDay(body.day) ? body.day : null
     const kid = cleanKid(body.kid)
-    const data = await everything(today)
-    const item = kid && dayList(data, today, kid).find((i) => i.id === body.itemId)
-    if (!item) return [404, { error: 'That isn’t on the list any more' }]
-    if (body.done) {
-        await database().execute({
-            sql: 'INSERT INTO todo_done (day, kid, item_id, name, minutes, done_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
-            args: [today, kid, item.id, item.name, item.minutes, new Date().toISOString()],
-        })
-    } else {
-        await database().execute({ sql: 'DELETE FROM todo_done WHERE day = ? AND item_id = ?', args: [today, item.id] })
+    if (!kid || !day || day > today) return [400, { error: 'Only today’s jobs can be ticked off' }]
+    if (day < today && !parent) return [403, { error: 'Only parents can change days gone by', code: 'parent' }]
+    if (!body.done) {
+        // Unticking needs nothing else: it works for a job no longer on the lists, too.
+        await database().execute({ sql: 'DELETE FROM todo_done WHERE day = ? AND kid = ? AND item_id = ?', args: [day, kid, String(body.itemId)] })
+        await resettle(day, kid, today)
+        return [200, { ok: true }]
     }
+    const item = day === today
+        ? dayList(await everything(today), today, kid).find((i) => i.id === body.itemId)
+        : (await dayData(day)).itemsOf(kid).find((i) => i.id === body.itemId)
+    if (!item) return [404, { error: 'That isn’t on the list any more' }]
+    await database().execute({
+        sql: 'INSERT INTO todo_done (day, kid, item_id, name, minutes, done_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
+        args: [day, kid, item.id, item.name, item.minutes, new Date().toISOString()],
+    })
+    await resettle(day, kid, today)
     return [200, { ok: true }]
 }
 
@@ -207,10 +240,11 @@ async function add(body, today) {
     const day = isDay(body.day) ? body.day : null
     if (!kid) return [400, { error: 'Pick who it’s for' }]
     if (!name) return [400, { error: 'Type what needs doing' }]
-    if (!day || day < today || day > addDays(today, DAYS_AHEAD)) return [400, { error: 'Pick today or a day coming up' }]
+    if (!day || day > addDays(today, DAYS_AHEAD)) return [400, { error: 'Pick a day' }]
     const minutes = cleanMinutes(body.minutes)
     const days = body.days ? cleanDays(body.days) : null
     if (body.days && !days) return [400, { error: 'Pick at least one day for it to repeat on' }]
+    if (days && day < today) return [400, { error: 'Repeating jobs start today or later' }]
     const id = randomUUID()
     const now = new Date().toISOString()
     await database().batch([
@@ -219,6 +253,7 @@ async function add(body, today) {
             : { sql: 'INSERT INTO todo_tasks (id, kid, day, name, minutes, created) VALUES (?, ?, ?, ?, ?, ?)', args: [id, kid, day, name, minutes, now] },
         remember(name, minutes, 1),
     ], 'write')
+    await resettle(day, kid, today)
     return [201, { id }]
 }
 
@@ -231,14 +266,20 @@ async function edit(body, today) {
     const { day, routine, task } = found
     const writes = [remember(name, minutes, 0)]
     if (task) {
-        writes.push({ sql: 'UPDATE todo_tasks SET name = ?, minutes = ? WHERE id = ?', args: [name, minutes, task.id] })
-    } else if (body.scope === 'day') {
+        // A ticked one-day job earns what it's changed to.
+        writes.push(
+            { sql: 'UPDATE todo_tasks SET name = ?, minutes = ? WHERE id = ?', args: [name, minutes, task.id] },
+            { sql: 'UPDATE todo_done SET name = ?, minutes = ? WHERE item_id = ?', args: [name, minutes, task.id] },
+        )
+    } else if (body.scope === 'day' || day < today) {
         // Just this day: the routine steps aside for a one-day copy with the changes.
+        // If it was ticked off, the copy is too.
         const now = new Date().toISOString()
+        const copy = randomUUID()
         writes.push(
             { sql: 'INSERT INTO todo_skips (routine_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING', args: [routine.id, day] },
-            { sql: 'INSERT INTO todo_tasks (id, kid, day, name, minutes, created) VALUES (?, ?, ?, ?, ?, ?)', args: [randomUUID(), Number(routine.kid), day, name, minutes, now] },
-            { sql: 'DELETE FROM todo_done WHERE day = ? AND item_id = ?', args: [day, routine.id] },
+            { sql: 'INSERT INTO todo_tasks (id, kid, day, name, minutes, created) VALUES (?, ?, ?, ?, ?, ?)', args: [copy, Number(routine.kid), day, name, minutes, now] },
+            { sql: 'UPDATE todo_done SET item_id = ?, name = ?, minutes = ? WHERE day = ? AND item_id = ?', args: [copy, name, minutes, day, routine.id] },
         )
     } else {
         const days = body.days === undefined ? routine.days : cleanDays(body.days)
@@ -246,19 +287,29 @@ async function edit(body, today) {
         writes.push({ sql: 'UPDATE todo_routines SET name = ?, minutes = ?, days = ? WHERE id = ?', args: [name, minutes, days, routine.id] })
     }
     await database().batch(writes, 'write')
+    await resettle(day, Number((task || routine).kid), today)
     return [200, { ok: true }]
 }
 
 async function remove(body, today) {
     const found = await target(body, today)
-    if (found.error) return [200, { ok: true }] // already gone
+    if (found.error) {
+        // A ticked job on a day gone by whose routine has stopped since: just take the tick away.
+        const kid = cleanKid(body.kid)
+        if (isDay(body.day) && body.day < today && kid) {
+            await database().execute({ sql: 'DELETE FROM todo_done WHERE day = ? AND kid = ? AND item_id = ?', args: [body.day, kid, String(body.id)] })
+            await resettle(body.day, kid, today)
+        }
+        return [200, { ok: true }] // already gone
+    }
     const { day, routine, task } = found
+    const scope = day < today ? 'day' : body.scope // the past only changes a day at a time
     if (task) {
         await database().batch([
             { sql: 'DELETE FROM todo_tasks WHERE id = ?', args: [task.id] },
             { sql: 'DELETE FROM todo_done WHERE item_id = ?', args: [task.id] },
         ], 'write')
-    } else if (body.scope === 'day') {
+    } else if (scope === 'day') {
         await database().batch([
             { sql: 'INSERT INTO todo_skips (routine_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING', args: [routine.id, day] },
             { sql: 'DELETE FROM todo_done WHERE day = ? AND item_id = ?', args: [day, routine.id] },
@@ -270,6 +321,7 @@ async function remove(body, today) {
             { sql: 'DELETE FROM todo_skips WHERE routine_id = ?', args: [routine.id] },
         ], 'write')
     }
+    await resettle(day, Number((task || routine).kid), today)
     return [200, { ok: true }]
 }
 
@@ -298,7 +350,7 @@ async function cashout(body, today) {
 }
 
 async function post(body, today, parent) {
-    if (body.action === 'tick') return tick(body, today)
+    if (body.action === 'tick') return tick(body, today, parent)
     if (body.action === 'spend') return spend(body, today)
     if (body.action === 'cashout') return cashout(body, today)
     if (body.action === 'uncashout') {
@@ -316,6 +368,8 @@ async function post(body, today, parent) {
     if (body.action === 'remove') return remove(body, today)
     if (body.action === 'unskip') {
         await database().execute({ sql: 'DELETE FROM todo_skips WHERE routine_id = ? AND day = ?', args: [String(body.id), String(body.day)] })
+        const routine = await routineById(body.id)
+        if (routine) await resettle(String(body.day), Number(routine.kid), today)
         return [200, { ok: true }]
     }
     if (body.action === 'paid') {

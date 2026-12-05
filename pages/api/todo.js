@@ -10,6 +10,7 @@
 //
 //   GET  ?summary=1                     { today, left, total }  (for the home screen's tile)
 //   GET                                 { today, parent, kids, routines, tasks, skips, done, history, days }
+//   GET  ?day=YYYY-MM-DD (a past day)   { day, kids: [{ id, items, total, done }] }  (the archive)
 //   POST { action: 'tick', day, kid, itemId, done }                 anyone (today only)
 //   POST { action: 'spend', kid, minutes }                         anyone: use banked screen time today
 //   POST { action: 'unspend', id }                                  anyone: undo today's spending
@@ -108,6 +109,39 @@ async function everything(today) {
     }
     await settle(data, today)
     return data
+}
+
+// A day gone by, for the archive: each child's list as it was, with what got ticked off. Ticked
+// jobs come from what was written down when ticking (so later edits and removals don't change
+// them); the rest are the routines and one-day jobs that fell on that day. The counts are the ones
+// written down that day, where there are any.
+async function archive(day) {
+    const [kids, routines, tasks, skips, done, days] = await database().batch([
+        'SELECT id FROM todo_kids ORDER BY id',
+        'SELECT id, kid, name, minutes, days, starts FROM todo_routines ORDER BY created',
+        { sql: 'SELECT id, kid, day, name, minutes FROM todo_tasks WHERE day = ? ORDER BY created', args: [day] },
+        { sql: 'SELECT routine_id, day FROM todo_skips WHERE day = ?', args: [day] },
+        { sql: 'SELECT kid, item_id, name, minutes FROM todo_done WHERE day = ? ORDER BY done_at', args: [day] },
+        { sql: 'SELECT kid, total, done FROM todo_days WHERE day = ?', args: [day] },
+    ], 'read')
+    const data = {
+        routines: routines.rows.map((r) => ({ id: r.id, kid: Number(r.kid), name: r.name, minutes: Number(r.minutes), days: r.days, starts: r.starts })),
+        tasks: tasks.rows.map((r) => ({ id: r.id, kid: Number(r.kid), day: r.day, name: r.name, minutes: Number(r.minutes) })),
+        skips: skips.rows.map((r) => ({ routineId: r.routine_id, day: r.day })),
+        done: [],
+    }
+    return {
+        day,
+        kids: kids.rows.map((k) => {
+            const kid = Number(k.id)
+            const ticked = done.rows.filter((r) => Number(r.kid) === kid).map((r) => ({ id: r.item_id, name: r.name, minutes: Number(r.minutes), done: true }))
+            const tickedIds = new Set(ticked.map((i) => i.id))
+            const notDone = dayList(data, day, kid).filter((i) => !tickedIds.has(i.id)).map(({ id, name, minutes }) => ({ id, name, minutes, done: false }))
+            const items = [...ticked, ...notDone]
+            const row = days.rows.find((r) => Number(r.kid) === kid)
+            return { id: kid, items, total: row ? Number(row.total) : items.length, done: row ? Number(row.done) : ticked.length }
+        }),
+    }
 }
 
 // Writes down how today stands for each child, where it's changed since last time.
@@ -316,6 +350,10 @@ export default async function handler(req, res) {
     try {
         await schema()
         if (req.method === 'GET') {
+            if (req.query.day !== undefined) {
+                if (!isDay(req.query.day) || req.query.day >= today) return res.status(400).json({ error: 'Pick a day gone by' })
+                return res.status(200).json(await archive(req.query.day))
+            }
             const data = await everything(today)
             if (req.query.summary === undefined) return res.status(200).json({ ...data, parent })
             const lists = data.kids.map((k) => dayList(data, today, k.id))

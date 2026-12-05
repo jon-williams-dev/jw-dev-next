@@ -68,6 +68,26 @@ function useTodo() {
     return { data, error, load, send }
 }
 
+// A day gone by, fetched when it's shown and kept: the past doesn't change.
+function useArchive(day, today) {
+    const [days, setDays] = useState({})
+    const past = Boolean(day && today && day < today)
+    useEffect(() => {
+        if (!past || days[day]) return
+        let live = true
+        kioskFetch(`${API}?day=${day}`, { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : Promise.reject(new Error())))
+            .then((body) => { if (live) setDays((d) => ({ ...d, [day]: body })) })
+            .catch(() => { if (live) setDays((d) => ({ ...d, [day]: { failed: true } })) })
+        return () => { live = false }
+    }, [past, day, days])
+    return past ? days[day] || null : null
+}
+
+// The first day anything was on the lists: how far back the archive goes.
+const firstDayOf = (data) => [...data.days, ...(data.earnedBefore || []), ...data.done, ...(data.spent || []), ...(data.cashouts || [])]
+    .reduce((first, x) => (x.day < first ? x.day : first), data.today)
+
 // "today", "tomorrow", else "Wed 9 Dec", for the middle of a sentence.
 const inSentence = (day, today) => { const label = dayLabel(day, today); return day <= addDays(today, 1) ? label.toLowerCase() : label }
 
@@ -110,7 +130,10 @@ export default function Todo() {
     }, [notice])
 
     const today = data?.today
-    const shown = day && today && day >= today ? day : today
+    const first = data ? firstDayOf(data) : today
+    const shown = day && today && day >= first ? day : today
+    const past = shown < today
+    const archived = useArchive(shown, today)
     const parent = Boolean(data?.parent) && (!kiosk || unlockedHere)
     const lock = () => { setEditing(false); if (kiosk) { setParentKey('', false); setUnlockedHere(false); load() } }
     // A PIN that stopped working (changed on the server) leaves editing.
@@ -169,12 +192,14 @@ export default function Todo() {
 
                 {data && !earnings && (
                     <>
-                        <DayPicker today={today} day={shown} onDay={setDay} />
-                        {editing && parent && <PocketMoneyRate centsPer30={data.centsPer30} act={act} />}
+                        <DayPicker today={today} first={first} day={shown} onDay={setDay} />
+                        {past && <p className={styles.archiveNote}>{archived?.failed ? 'Couldn’t load this day, try again in a moment.' : !archived ? 'Loading…' : 'How this day went. Days gone by can’t be changed.'}</p>}
+                        {editing && parent && !past && <PocketMoneyRate centsPer30={data.centsPer30} act={act} />}
                         <nav className={styles.kidChips} aria-label="Whose list">
                             {data.kids.map((k) => {
-                                const list = dayList(data, shown, k.id)
-                                const left = list.filter((i) => !i.done).length
+                                const gone = past && archived?.kids?.find((a) => a.id === k.id)
+                                const list = past ? gone?.items || [] : dayList(data, shown, k.id)
+                                const left = gone ? Math.max(0, gone.total - gone.done) : list.filter((i) => !i.done).length
                                 return (
                                     <button key={k.id} type="button" style={{ '--kid': k.colour }} aria-pressed={k.id === kid}
                                         className={`${styles.kidChip} ${k.id === kid ? styles.kidChipOn : ''}`} onClick={() => setKid(k.id)}>
@@ -185,7 +210,10 @@ export default function Todo() {
                             })}
                         </nav>
                         <div className={styles.board}>
-                            {data.kids.map((k) => (
+                            {past ? archived?.kids && data.kids.map((k) => (
+                                <PastColumn key={k.id} data={data} kid={k} day={shown} today={today} away={k.id !== kid}
+                                    past={archived.kids.find((a) => a.id === k.id) || { items: [], total: 0, done: 0 }} />
+                            )) : data.kids.map((k) => (
                                 <KidColumn key={k.id} data={data} kid={k} day={shown} today={today} editing={editing && parent}
                                     away={k.id !== kid} onTick={(item) => tick(k.id, item)} act={act} />
                             ))}
@@ -214,11 +242,11 @@ function ParentUnlock({ rejected, hallway, onUnlock, onCancel }) {
     )
 }
 
-function DayPicker({ today, day, onDay }) {
+function DayPicker({ today, first, day, onDay }) {
     const last = addDays(today, DAYS_AHEAD)
     return (
         <div className={styles.dayPicker}>
-            <button type="button" aria-label="Day before" disabled={day <= today} onClick={() => onDay(addDays(day, -1))}>‹</button>
+            <button type="button" aria-label="Day before" disabled={day <= first} onClick={() => onDay(addDays(day, -1))}>‹</button>
             <button type="button" className={styles.dayName} onClick={() => onDay(null)} disabled={day === today}>
                 {dayLabel(day, today)}
                 {day !== today && <small>back to today</small>}
@@ -301,6 +329,54 @@ function KidColumn({ data, kid, day, today, editing, away, onTick, act }) {
             )}
 
             {editing && <AddJob data={data} kid={kid} day={day} today={today} items={items} act={act} />}
+        </section>
+    )
+}
+
+// A day gone by, read-only: what was on the list, what got ticked off and what it earned.
+function PastColumn({ data, kid, day, today, away, past }) {
+    const { items, total, done } = past
+    const raw = items.filter((i) => i.done).reduce((sum, i) => sum + i.minutes, 0)
+    const earned = Math.min(MAX_SCREEN_MINUTES, raw)
+    const banked = raw - earned
+    const used = (data.spent || []).filter((s) => s.kid === kid.id && s.day === day).reduce((sum, s) => sum + s.minutes, 0)
+    const swaps = (data.cashouts || []).filter((c) => c.kid === kid.id && c.day === day)
+    const allDone = total > 0 && done >= total
+    const facts = [
+        `${earned} min screen time earned`,
+        banked > 0 && `+${banked} to the bank`,
+        used > 0 && `${used} min from the bank`,
+        swaps.length > 0 && `${swaps.reduce((sum, c) => sum + c.minutes, 0)} min swapped for ${euros(swaps.reduce((sum, c) => sum + c.cents, 0))}`,
+    ].filter(Boolean)
+    return (
+        <section className={`${styles.column} ${away ? styles.away : ''} ${allDone ? styles.allDone : ''}`} style={{ '--kid': kid.colour }} aria-label={`${kid.name}, ${dayLabel(day, today)}`}>
+            <header className={styles.kidHead}>
+                <span className={styles.avatar} aria-hidden="true">{kid.name.slice(0, 1).toUpperCase()}</span>
+                <h2 className={styles.kidName}>{kid.name}</h2>
+                <span className={`${styles.left} ${allDone ? styles.pastStar : ''}`}>
+                    {!total ? '' : allDone ? <><StarIcon /> All done</> : `${done} of ${total} done`}
+                </span>
+            </header>
+            {(total > 0 || raw > 0 || used > 0 || swaps.length > 0) && (
+                <div className={styles.screenTime}>
+                    <div className={styles.meter} role="meter" aria-valuemin={0} aria-valuemax={MAX_SCREEN_MINUTES} aria-valuenow={earned} aria-label="Screen time earned">
+                        <span style={{ width: `${(100 * earned) / MAX_SCREEN_MINUTES}%` }} />
+                    </div>
+                    <span className={styles.meterText}>{facts.join(' · ')}</span>
+                </div>
+            )}
+            <ul className={styles.items}>
+                {items.map((item) => (
+                    <li key={item.id}>
+                        <div className={`${styles.item} ${item.done ? styles.done : styles.missed}`}>
+                            <span className={styles.check} aria-hidden="true">{item.done ? '✓' : ''}</span>
+                            <span className={styles.itemName}>{item.name}{!item.done && <small>not done</small>}</span>
+                            {item.minutes > 0 && <span className={styles.minutes} title="Screen time"><ScreenIcon />+{item.minutes} min</span>}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+            {!items.length && <p className={styles.empty}>Nothing on this day.</p>}
         </section>
     )
 }

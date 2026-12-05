@@ -580,6 +580,31 @@ $phone: 719px;
 
 .later .check { opacity: 0.5; }
 
+// A day gone by: jobs that weren't ticked off.
+.missed {
+  background: transparent;
+  border: 2px dashed $surface-active;
+
+  .check { opacity: 0.4; }
+  .itemName { color: $muted; }
+  .minutes { opacity: 0.5; }
+}
+
+.pastStar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--kid);
+  font-weight: 600;
+}
+
+.archiveNote {
+  margin: -0.25rem 0 0;
+  text-align: center;
+  color: $muted;
+  font-size: 0.9rem;
+}
+
 @keyframes pop {
   0% { transform: scale(0.6); }
   60% { transform: scale(1.2); }

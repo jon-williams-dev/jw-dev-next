@@ -437,7 +437,24 @@ $gap: clamp(0.75rem, 3vw, 1.75rem);
   gap: $gap;
 }
 
-// Reminders strip: bins, weather and kit along the bottom of the home screen.
+// Reminders strip: bins, weather and kit along the bottom of the home screen, with the notes on
+// a line of their own above them.
+.takeTodayRows {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.4rem;
+}
+
+// With the notes line too, the chips are a little more compact so the tiles keep their room.
+.takeTodayRows:has(.takeTodayNotes) {
+  .takeToday { gap: 0.4rem; }
+  .takeTodayItem {
+    padding-top: clamp(0.2rem, 0.8vh, 0.45rem);
+    padding-bottom: clamp(0.2rem, 0.8vh, 0.45rem);
+    font-size: clamp(0.85rem, 2.5vh, 1.15rem);
+  }
+}
+
 .takeToday {
   grid-column: 1 / -1;
   display: flex;
@@ -447,6 +464,7 @@ $gap: clamp(0.75rem, 3vw, 1.75rem);
 }
 
 .takeTodayLabel {
+  min-width: 5.2em; // the Notes and Today lines start their chips level
   margin-right: 0.25rem;
   color: $muted;
   font-size: clamp(0.8rem, 2.4vh, 1.05rem);
@@ -463,11 +481,42 @@ $gap: clamp(0.75rem, 3vw, 1.75rem);
   line-height: 1.2;
 }
 
-a.takeTodayNote {
+a.takeTodayLink {
   color: $text;
-  background: color-mix(in srgb, #ffe28a 14%, $surface);
 
   &:hover, &:focus { color: $text; }
+  &:active { background: $surface-active; }
+}
+
+a.takeTodayNote { background: color-mix(in srgb, #ffe28a 14%, $surface); }
+
+// The notes stay on one line: each shares the room and is cut short with "…" to fit.
+.takeTodayNotes {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+
+  .takeTodayLabel { flex: none; }
+
+  a.takeTodayNote {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+}
+
+.noteText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 0.3em;
+}
+
+.takeTodayMore {
+  margin-left: 0.4em;
+  color: $muted;
 }
 
 .takeTodayIcon {

@@ -61,17 +61,33 @@ function binReminders(now) {
 }
 
 const NOTES_SHOWN = 3
-const NOTE_CHARS = 48
+// At most this much of a note; the line cuts them shorter to fit, sharing the room between them.
+const NOTE_CHARS = 80
 
-// The message board's notes, newest first: "Dad: Back at 6, pizza in the…", "Isla drew something".
+// The message board's notes, newest first: "Dad: Back at 6, pizza…", "Isla drew something".
 function noteChips(notes) {
-  const chips = notes.slice(0, NOTES_SHOWN).map(n => {
+  const shown = notes.slice(0, NOTES_SHOWN)
+  const room = NOTE_CHARS
+  const chips = shown.map(n => {
     const words = n.text.replace(/\s+/g, ' ')
-    const text = words ? `${n.from ? `${n.from}: ` : ''}${words.length > NOTE_CHARS ? `${words.slice(0, NOTE_CHARS - 1).trimEnd()}…` : words}` : `${n.from || 'Someone'} drew something`
-    return { key: n.id, href: '/stauperle13/notes', Icon: n.image && !words ? BrushIcon : NoteIcon, color: '#ffe28a', text }
+    const text = words ? `${n.from ? `${n.from}: ` : ''}${words.length > room ? `${words.slice(0, room - 1).trimEnd()}…` : words}` : `${n.from || 'Someone'} drew something`
+    return { key: n.id, href: '/stauperle13/notes', Icon: n.image && !words ? BrushIcon : NoteIcon, color: '#ffe28a', text, note: true }
   })
-  if (notes.length > NOTES_SHOWN) chips.push({ key: 'more', href: '/stauperle13/notes', Icon: NoteIcon, color: '#ffe28a', text: `+${notes.length - NOTES_SHOWN} more` })
+  if (notes.length > NOTES_SHOWN) chips.push({ key: 'more', href: '/stauperle13/notes', Icon: NoteIcon, color: '#ffe28a', text: `+${notes.length - NOTES_SHOWN} more`, note: true })
   return chips
+}
+
+// One chip: a link (a note, the hoover) or just a reminder.
+function Chip({ href, Icon, color, colors, text, note }) {
+  const inside = <>
+    {colors
+      ? colors.map(color => <span key={color} className={styles.binDot} style={{ background: color }} aria-hidden="true" />)
+      : <Icon className={styles.takeTodayIcon} style={{ color, flex: 'none' }} />}
+    {note ? <span className={styles.noteText}>{text}</span> : <>{' '}{text}</>}
+  </>
+  return href
+    ? <Link href={href} className={`${styles.takeTodayItem} ${styles.takeTodayLink} ${note ? styles.takeTodayNote : ''}`}>{inside}<span className={styles.takeTodayMore} aria-hidden="true">›</span></Link>
+    : <span className={styles.takeTodayItem}>{inside}</span>
 }
 
 export default function TakeToday({ solar, notes = [], hoover = [] }) {
@@ -95,8 +111,8 @@ export default function TakeToday({ solar, notes = [], hoover = [] }) {
   const { index, isToday, isTomorrow } = focusDay(now)
   const day = WEEKDAYS[index]
   const label = isToday ? 'Today' : isTomorrow ? 'Tomorrow' : day.long
+  const noteItems = noteChips(notes)
   const items = [
-    ...noteChips(notes),
     ...hoover.slice(0, 2).map(text => ({ key: `hoover-${text}`, href: '/stauperle13/hoover', Icon: VacuumIcon, color: '#ffb020', text: text.startsWith('Needs help') ? `Hoover ${text.toLowerCase()}` : text })),
     // Spare solar power is about right now, so only on today's strip.
     ...(solar && isToday ? [{ Icon: SunIcon, color: solar.level === 'free' ? '#3ddc97' : '#ffb020', text: solar.text }] : []),
@@ -106,22 +122,23 @@ export default function TakeToday({ solar, notes = [], hoover = [] }) {
       .filter(({ kit }) => kit.length)
       .map(({ child, kit }) => ({ Icon: BagIcon, color: '#3ddc97', text: `${child.name}: ${kit.join(', ')}` })),
   ]
-  if (!items.length) return null
+  if (!items.length && !noteItems.length) return null
 
+  // The notes on a line of their own, above the day's reminders.
   return (
-    <section className={styles.takeToday}>
-      <span className={styles.takeTodayLabel}>{label}</span>
-      {items.map(({ key, href, Icon, color, colors, text }) => {
-        const inside = <>
-          {colors
-            ? colors.map(color => <span key={color} className={styles.binDot} style={{ background: color }} aria-hidden="true" />)
-            : <Icon className={styles.takeTodayIcon} style={{ color }} />}
-          {' '}{text}
-        </>
-        return href
-          ? <Link key={key} href={href} className={`${styles.takeTodayItem} ${styles.takeTodayNote}`}>{inside}</Link>
-          : <span key={key || text} className={styles.takeTodayItem}>{inside}</span>
-      })}
-    </section>
+    <div className={styles.takeTodayRows}>
+      {noteItems.length > 0 && (
+        <section className={`${styles.takeToday} ${styles.takeTodayNotes}`} aria-label="Notes">
+          <span className={styles.takeTodayLabel}>Notes</span>
+          {noteItems.map(item => <Chip key={item.key} {...item} />)}
+        </section>
+      )}
+      {items.length > 0 && (
+        <section className={styles.takeToday} aria-label={label}>
+          <span className={styles.takeTodayLabel}>{label}</span>
+          {items.map(item => <Chip key={item.key || item.text} {...item} />)}
+        </section>
+      )}
+    </div>
   )
 }

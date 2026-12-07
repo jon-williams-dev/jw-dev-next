@@ -59,7 +59,7 @@ function binReminders(now) {
   return reminders
 }
 
-export default function TakeToday() {
+export default function TakeToday({ solar }) {
   const [now, setNow] = useState(null)
   const [weather, setWeather] = useState(null)
 
@@ -81,6 +81,8 @@ export default function TakeToday() {
   const day = WEEKDAYS[index]
   const label = isToday ? 'Today' : isTomorrow ? 'Tomorrow' : day.long
   const items = [
+    // Spare solar power is about right now, so only on today's strip.
+    ...(solar && isToday ? [{ Icon: SunIcon, color: solar.level === 'free' ? '#3ddc97' : '#ffb020', text: solar.text }] : []),
     ...binReminders(now),
     ...weatherAdvice(weather, dateFor(index, now), isToday, now),
     ...TIMETABLES.map(child => ({ child, kit: kitFor(child, day.key) }))

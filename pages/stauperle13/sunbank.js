@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import KioskLayout, { PairForm, kioskFetch } from '../../components/kiosk_layout'
 import KioskOverlay from '../../components/kiosk_overlay'
-import { SunbankIcon } from '../../components/kiosk_icons'
+import { SunIcon, SunbankIcon } from '../../components/kiosk_icons'
+import { useSolarNudge } from '../../components/solar_nudge'
 import {
     LIVE_MS, IDLE_W, fmtPower, splitPower, fmtKwh, batteryEta, summary, useVartaStatus, useNow, Freshness, PowerFlow,
 } from '../../components/energy_flow'
@@ -34,6 +35,7 @@ function useTodayGrid() {
 export default function Sunbank() {
     const [details, setDetails] = useState(false)
     const { data, lastSuccess, error, unavailable, unpaired, retry } = useVartaStatus()
+    const solar = useSolarNudge()
     const now = useNow()
     const today = useTodayGrid()
 
@@ -80,6 +82,7 @@ export default function Sunbank() {
                         <p className={`${styles.sunHeadline} ${styles[`tone_${headline.tone}`] || ''}`}>{headline.text}</p>
                         <Freshness lastSuccess={lastSuccess} error={error} now={now} />
                     </div>
+                    {solar?.nudge && <p className={`${styles.sunNudge} ${solar.nudge.level === 'free' ? styles.sunNudgeFree : ''}`}><SunIcon /> {solar.nudge.text}</p>}
                     <PowerFlow battery={battery} grid={grid} />
                 </section>
 

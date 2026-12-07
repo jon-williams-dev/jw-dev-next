@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import KioskLayout, { kioskFetch } from '../../components/kiosk_layout'
 import WeatherWidget from '../../components/weather_widget'
 import TakeToday from '../../components/take_today'
+import { useSolarNudge } from '../../components/solar_nudge'
 import { CalendarIcon, ChecklistIcon, HourglassIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
 import styles from '../../styles/stauperle.module.scss'
@@ -89,6 +90,7 @@ export default function Stauperle13() {
 
   const todo = useTodoSummary()
   const countdown = useNextCountdown()
+  const solar = useSolarNudge()
 
   useEffect(() => {
     const update = () => setSchool(schoolSummary(new Date()))
@@ -102,7 +104,7 @@ export default function Stauperle13() {
     { href: '/stauperle13/school', title: 'School', sub: school, Icon: SchoolIcon, accent: styles.school },
     { href: '/stauperle13/todo', title: 'To-dos', sub: todo, Icon: ChecklistIcon, accent: styles.todo },
     { href: '/stauperle13/countdowns', title: countdown.title, sub: countdown.sub, Icon: HourglassIcon, accent: styles.countdown },
-    { href: '/stauperle13/sunbank', title: 'Sunbank', sub: 'Solar & battery', Icon: SunbankIcon, accent: styles.sun },
+    { href: '/stauperle13/sunbank', title: 'Sunbank', sub: solar?.nudge?.short || (solar ? `Battery ${solar.charge}%` : 'Solar & battery'), Icon: SunbankIcon, accent: styles.sun },
   ]
 
   return (
@@ -122,7 +124,7 @@ export default function Stauperle13() {
           ))}
           <VacuumTile />
         </nav>
-        <TakeToday />
+        <TakeToday solar={solar?.nudge} />
       </div>
     </KioskLayout>
   )

@@ -1050,6 +1050,27 @@ $grid: $calendar;
   b { font-weight: 600; white-space: nowrap; }
 }
 
+// "Spare solar power: good time for the washer", when there is (lib/solar_nudge.js).
+.sunNudge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, #ffb020 16%, $surface);
+  color: $text;
+  font-size: clamp(0.95rem, 2.8vh, 1.2rem);
+
+  svg { flex: none; width: 1.3em; height: 1.3em; color: #ffb020; }
+}
+
+.sunNudgeFree {
+  background: color-mix(in srgb, #3ddc97 16%, $surface);
+
+  svg { color: #3ddc97; }
+}
+
 .tone_battery b { color: $battery; }
 .tone_grid b { color: $grid; }
 .tone_solar b { color: $sun; }

@@ -155,6 +155,9 @@ $todo: #ff8a5c;
   &:focus { color: #ffe28a; }
 }
 
+// The Should I…? button sits close beside it, as the Projects button does on its other side.
+.notesButton + .shouldButton { margin-left: -0.5rem; }
+
 .notesBadge {
   position: absolute;
   top: 2px;

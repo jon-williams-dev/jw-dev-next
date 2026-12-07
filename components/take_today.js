@@ -130,13 +130,13 @@ export default function TakeToday({ solar, notes = [], hoover = [] }) {
       {noteItems.length > 0 && (
         <section className={`${styles.takeToday} ${styles.takeTodayNotes}`} aria-label="Notes">
           <span className={styles.takeTodayLabel}>Notes</span>
-          {noteItems.map(item => <Chip key={item.key} {...item} />)}
+          <div className={styles.takeTodayChips}>{noteItems.map(item => <Chip key={item.key} {...item} />)}</div>
         </section>
       )}
       {items.length > 0 && (
         <section className={styles.takeToday} aria-label={label}>
           <span className={styles.takeTodayLabel}>{label}</span>
-          {items.map(item => <Chip key={item.key || item.text} {...item} />)}
+          <div className={styles.takeTodayChips}>{items.map(item => <Chip key={item.key || item.text} {...item} />)}</div>
         </section>
       )}
     </div>

@@ -455,12 +455,21 @@ $gap: clamp(0.75rem, 3vw, 1.75rem);
   }
 }
 
+// The label on the left; its chips wrap under each other, not under the label.
 .takeToday {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline; // the label lines up with the first row of chips
+  gap: 0.5rem;
+}
+
+.takeTodayChips {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: inherit;
 }
 
 .takeTodayLabel {
@@ -491,13 +500,12 @@ a.takeTodayLink {
 a.takeTodayNote { background: color-mix(in srgb, #ffe28a 14%, $surface); }
 
 // The notes stay on one line: each shares the room and is cut short with "…" to fit.
-.takeTodayNotes {
+.takeTodayNotes .takeTodayChips {
   flex-wrap: nowrap;
-  min-width: 0;
   overflow: hidden;
+}
 
-  .takeTodayLabel { flex: none; }
-
+.takeTodayNotes {
   a.takeTodayNote {
     flex: 0 1 auto;
     min-width: 0;

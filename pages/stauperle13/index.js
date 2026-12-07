@@ -4,7 +4,7 @@ import KioskLayout, { kioskFetch } from '../../components/kiosk_layout'
 import WeatherWidget from '../../components/weather_widget'
 import TakeToday from '../../components/take_today'
 import { useSolarNudge } from '../../components/solar_nudge'
-import { CalendarIcon, ChecklistIcon, HourglassIcon, NoteIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
+import { CalendarIcon, CartIcon, ChecklistIcon, HourglassIcon, NoteIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
 import { isCleaning, isOut, lastRunLabel, needsRun, problems, stateLabel } from '../../lib/hoover'
 import styles from '../../styles/stauperle.module.scss'
@@ -74,6 +74,23 @@ function useNextCountdown() {
   return next
 }
 
+// How many things are on the shopping list, refreshed every two minutes.
+function useShoppingCount() {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    const update = async () => {
+      try {
+        const res = await kioskFetch('/api/shopping', { cache: 'no-store' })
+        if (res.ok) setCount(((await res.json()).items || []).length)
+      } catch { }
+    }
+    update()
+    const id = setInterval(update, 2 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [])
+  return count
+}
+
 // The message board's notes, without their drawings, refreshed every minute.
 function useNoteSummary() {
   const [notes, setNotes] = useState([])
@@ -99,6 +116,7 @@ export default function Stauperle13() {
   const countdown = useNextCountdown()
   const solar = useSolarNudge()
   const notes = useNoteSummary()
+  const shopping = useShoppingCount()
   const hoover = useHoover()
   const hooverTodo = [...problems(hoover), ...(needsRun(hoover) ? ['The hoover hasn’t run today'] : [])]
 
@@ -123,6 +141,9 @@ export default function Stauperle13() {
     <KioskLayout home actions={<>
       <Link href="/stauperle13/notes" className={styles.notesButton} aria-label={notes.length ? `Notes (${notes.length})` : 'Notes'}>
         <NoteIcon />{notes.length > 0 && <span className={styles.notesBadge}>{notes.length}</span>}
+      </Link>
+      <Link href="/stauperle13/should/shopping" className={styles.shoppingButton} aria-label={shopping ? `Shopping list (${shopping})` : 'Shopping list'}>
+        <CartIcon />{shopping > 0 && <span className={styles.notesBadge}>{shopping}</span>}
       </Link>
       <Link href="/stauperle13/should" className={styles.shouldButton} aria-label="Should I…?"><QuestionIcon /></Link>
       <Link href="/stauperle13/overlap" className={styles.overlapButton} aria-label="Projects"><OverlapIcon /></Link>

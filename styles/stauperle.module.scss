@@ -155,8 +155,18 @@ $todo: #ff8a5c;
   &:focus { color: #ffe28a; }
 }
 
-// The Should I…? button sits close beside it, as the Projects button does on its other side.
-.notesButton + .shouldButton { margin-left: -0.5rem; }
+// Home header: the shopping list, with how many things are on it.
+.shoppingButton {
+  @extend .notesButton;
+  color: #4fd1ff;
+
+  &:hover,
+  &:focus { color: #4fd1ff; }
+}
+
+// The buttons sit close beside each other, as the Projects button does beside Should I…?.
+.notesButton + .shoppingButton,
+.shoppingButton + .shouldButton { margin-left: -0.5rem; }
 
 .notesBadge {
   position: absolute;

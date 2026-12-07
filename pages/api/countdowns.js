@@ -5,6 +5,7 @@
 //
 //   GET                              { today, parent, items, birthdays }   items: lib/countdowns upcoming()
 //   POST { action: 'add', name, date }   parents: date 'YYYY-MM-DD' (the year gives the age; 0000 if unknown)
+//   POST { action: 'edit', id, name, date }   parents
 //   POST { action: 'remove', id }        parents
 import { randomUUID } from 'crypto'
 import { database } from '../../lib/db'
@@ -34,7 +35,7 @@ async function schoolHolidays(today) {
             .filter((h) => h.endDate > h.startDate)
             .map((h) => {
                 const german = h.name?.find((n) => n.language === 'DE')?.text || h.name?.[0]?.text || 'Holidays'
-                return { start: h.startDate, end: h.endDate, name: HOLIDAY_NAMES[german.toLowerCase()] || german }
+                return { start: h.startDate, end: h.endDate, name: HOLIDAY_NAMES[german.toLowerCase()] || german, nameDe: german }
             })
         holidays = { at: Date.now(), list }
     } catch (err) {
@@ -64,10 +65,14 @@ export default async function handler(req, res) {
         if (req.method === 'POST') {
             if (!parent) return res.status(403).json({ error: 'Only parents can change the countdowns', code: 'parent' })
             const body = req.body || {}
-            if (body.action === 'add') {
+            if (body.action === 'add' || body.action === 'edit') {
                 const name = cleanName(body.name).slice(0, 40)
                 if (!name) return res.status(400).json({ error: 'Type whose birthday it is' })
                 if (!isDate(body.date)) return res.status(400).json({ error: 'Pick the date' })
+                if (body.action === 'edit') {
+                    await database().execute({ sql: 'UPDATE countdown_birthdays SET name = ?, date = ? WHERE id = ?', args: [name, body.date, String(body.id)] })
+                    return res.status(200).json({ ok: true })
+                }
                 await database().execute({ sql: 'INSERT INTO countdown_birthdays (id, name, date, created) VALUES (?, ?, ?, ?)', args: [randomUUID(), name, body.date, new Date().toISOString()] })
                 return res.status(201).json({ ok: true })
             }

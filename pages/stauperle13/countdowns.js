@@ -102,6 +102,7 @@ export default function Countdowns() {
                                     </span>
                                     <span className={styles.what}>
                                         <strong>{item.days === 0 && !item.on ? `${title} today!` : title}</strong>
+                                        {item.nameDe && <em className={styles.german} lang="de">{item.nameDe}</em>}
                                         {sub && <span>{sub}</span>}
                                     </span>
                                 </li>
@@ -117,31 +118,48 @@ export default function Countdowns() {
 }
 
 function Birthdays({ birthdays, act }) {
-    const [name, setName] = useState('')
-    const [date, setDate] = useState('')
-    const [busy, setBusy] = useState(false)
-    const add = async (e) => {
-        e.preventDefault()
-        if (!name.trim() || !date || busy) return
-        setBusy(true)
-        if (await act({ action: 'add', name, date })) { setName(''); setDate('') }
-        setBusy(false)
-    }
+    const [editing, setEditing] = useState(null) // id of the birthday being changed
+    const [added, setAdded] = useState(0) // a fresh, empty Add form after each one
     return (
         <section className={styles.birthdays}>
             <h2>Family birthdays</h2>
-            {birthdays.map((b) => (
+            {birthdays.map((b) => (editing === b.id ? (
+                <BirthdayForm key={b.id} birthday={b} label="Save"
+                    onSave={async (changed) => { if (await act({ action: 'edit', id: b.id, ...changed })) setEditing(null) }}
+                    onCancel={() => setEditing(null)} />
+            ) : (
                 <div key={b.id} className={styles.birthdayRow}>
                     <span>{b.name}<small>{new Date(`${b.date.replace(/^0000/, '2000')}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(b.date.startsWith('0000') ? {} : { year: 'numeric' }), timeZone: 'UTC' })}</small></span>
+                    <button type="button" onClick={() => setEditing(b.id)}>Edit</button>
                     <button type="button" onClick={() => act({ action: 'remove', id: b.id })}>Remove</button>
                 </div>
-            ))}
-            <form className={styles.addBirthday} onSubmit={add}>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Isla" maxLength={40} aria-label="Name" />
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date of birth" />
-                <button type="submit" className={base.primary} disabled={!name.trim() || !date || busy}>Add</button>
-            </form>
+            )))}
+            <BirthdayForm key={added} label="Add" onSave={async (b) => { if (await act({ action: 'add', ...b })) setAdded((n) => n + 1) }} />
             <p className={styles.note}>The year of birth shows how old they’re turning.</p>
         </section>
+    )
+}
+
+// A name and a date of birth: a new birthday, or one being changed.
+function BirthdayForm({ birthday, label, onSave, onCancel }) {
+    const [name, setName] = useState(birthday?.name || '')
+    const [date, setDate] = useState(birthday?.date || '')
+    const [busy, setBusy] = useState(false)
+    const submit = async (e) => {
+        e.preventDefault()
+        if (!name.trim() || !date || busy) return
+        setBusy(true)
+        await onSave({ name, date })
+        setBusy(false)
+    }
+    return (
+        <form className={`${styles.addBirthday} ${onCancel ? styles.editBirthday : ''}`} onSubmit={submit}>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Isla" maxLength={40} aria-label="Name" autoFocus={Boolean(onCancel)} />
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date of birth" />
+            <span className={styles.formButtons}>
+                {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}
+                <button type="submit" className={base.primary} disabled={!name.trim() || !date || busy}>{label}</button>
+            </span>
+        </form>
     )
 }

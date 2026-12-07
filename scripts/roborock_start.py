@@ -14,7 +14,8 @@ Which clean: set ROBOROCK_ROUTINE (in .env.local on the Pi) to the name of a rou
 Roborock app, and `start` runs that. Without it, it's the vacuum's default full clean. `routines`
 lists the names this account has.
 
-`status` prints what it's doing, its battery, any problem, the dock's bins and tanks, the last
+`history` prints the recent cleans (as many as the vacuum keeps, up to HISTORY_MAX) and the
+all-time totals. `status` prints what it's doing, its battery, any problem, the dock's bins and tanks, the last
 clean and how worn the brushes and filter are; `pause` and `home` (back to the dock) do what they
 say. Each prints one JSON line.
 """
@@ -34,6 +35,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 AUTH_FILE = ROOT / '.roborock.json'
 CACHE_FILE = ROOT / '.roborock.cache'  # device list and keys, so a start doesn't refetch them
 CONNECT_TIMEOUT = 30  # seconds
+HISTORY_MAX = 30  # cleans to fetch, newest first: one request each
 
 
 async def login(email):
@@ -157,6 +159,30 @@ async def status():
         await manager.close()
 
 
+async def history():
+    manager, vacuum = await open_vacuum()
+    try:
+        await connected(vacuum)
+        summary = vacuum.v1_properties.clean_summary
+        await summary.refresh()
+        cleans = []
+        for record_id in sorted(summary.records or [], reverse=True)[:HISTORY_MAX]:
+            try:
+                r = await summary.get_clean_record(record_id)
+            except Exception:  # one unreadable clean doesn't spoil the rest
+                continue
+            if r.begin:
+                cleans.append({'begin': r.begin, 'end': r.end, 'durationS': r.duration, 'areaM2': r.square_meter_area,
+                               'complete': bool(r.complete) if r.complete is not None else None})
+        return {
+            'ok': True,
+            'totals': {'count': summary.clean_count, 'areaM2': summary.square_meter_clean_area, 'timeS': summary.clean_time},
+            'cleans': cleans,
+        }
+    finally:
+        await manager.close()
+
+
 async def send_command(name):
     manager, vacuum = await open_vacuum()
     try:
@@ -194,15 +220,15 @@ def main():
         asyncio.run(login(sys.argv[2]))
     elif command == 'routines':
         asyncio.run(list_routines())
-    elif command in ('start', 'status', 'pause', 'home'):
-        run = start() if command == 'start' else status() if command == 'status' else send_command(command)
+    elif command in ('start', 'status', 'history', 'pause', 'home'):
+        run = {'start': start, 'status': status, 'history': history}.get(command, lambda: send_command(command))()
         try:
             print(json.dumps(asyncio.run(run)))
         except Exception as e:  # reported to the kiosk as JSON, not a traceback
             print(json.dumps({'ok': False, 'error': str(e) or type(e).__name__}))
             sys.exit(1)
     else:
-        print('Usage: roborock_start.py login <email> | routines | start | status | pause | home', file=sys.stderr)
+        print('Usage: roborock_start.py login <email> | routines | start | status | history | pause | home', file=sys.stderr)
         sys.exit(2)
 
 

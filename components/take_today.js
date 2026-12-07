@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { BagIcon, BinIcon, BrushIcon, CoatIcon, NoteIcon, SnowflakeIcon, SunIcon, UmbrellaIcon } from './kiosk_icons'
+import { BagIcon, BinIcon, BrushIcon, CoatIcon, NoteIcon, SnowflakeIcon, SunIcon, UmbrellaIcon, VacuumIcon } from './kiosk_icons'
 import { BIN_TYPES, binsOn, planEnds } from '../lib/stauperle_bins'
 import { TIMETABLES, WEEKDAYS, focusDay, kitFor } from '../lib/stauperle_timetables'
 import styles from '../styles/stauperle.module.scss'
@@ -74,7 +74,7 @@ function noteChips(notes) {
   return chips
 }
 
-export default function TakeToday({ solar, notes = [] }) {
+export default function TakeToday({ solar, notes = [], hoover = [] }) {
   const [now, setNow] = useState(null)
   const [weather, setWeather] = useState(null)
 
@@ -97,6 +97,7 @@ export default function TakeToday({ solar, notes = [] }) {
   const label = isToday ? 'Today' : isTomorrow ? 'Tomorrow' : day.long
   const items = [
     ...noteChips(notes),
+    ...hoover.slice(0, 1).map(text => ({ key: `hoover-${text}`, href: '/stauperle13/hoover', Icon: VacuumIcon, color: '#ffb020', text: text.startsWith('Needs help') ? `Hoover ${text.toLowerCase()}` : text })),
     // Spare solar power is about right now, so only on today's strip.
     ...(solar && isToday ? [{ Icon: SunIcon, color: solar.level === 'free' ? '#3ddc97' : '#ffb020', text: solar.text }] : []),
     ...binReminders(now),

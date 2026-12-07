@@ -6,36 +6,26 @@ import TakeToday from '../../components/take_today'
 import { useSolarNudge } from '../../components/solar_nudge'
 import { CalendarIcon, ChecklistIcon, HourglassIcon, NoteIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
+import { isCleaning, isOut, problems, stateLabel } from '../../lib/hoover'
 import styles from '../../styles/stauperle.module.scss'
 
-const VACUUM_RESET_MS = 10 * 1000
-
-// Starts the Roborock. The tile's subtitle shows how it went, then goes back to the hint.
-function VacuumTile() {
-  const [state, setState] = useState({ busy: false, message: 'Tap to start cleaning' })
-
-  const start = async () => {
-    if (state.busy) return
-    setState({ busy: true, message: 'Starting…' })
-    let message
-    try {
-      const res = await kioskFetch('/api/roborock', { method: 'POST' })
-      const data = await res.json().catch(() => ({}))
-      message = res.ok ? 'Cleaning started' : res.status === 401 ? 'Unlock the calendar first' : data.error || 'Could not start'
-    } catch {
-      message = 'Could not start'
+// The hoover's state for its tile, and anything that needs a person: every minute while it's out,
+// every three otherwise (each reading wakes Python on the Pi).
+function useHoover() {
+  const [status, setStatus] = useState(null)
+  const out = isOut(status)
+  useEffect(() => {
+    const update = async () => {
+      try {
+        const res = await kioskFetch('/api/roborock', { cache: 'no-store' })
+        setStatus(await res.json().catch(() => null))
+      } catch { }
     }
-    setState({ busy: false, message })
-    setTimeout(() => setState((s) => (s.busy ? s : { busy: false, message: 'Tap to start cleaning' })), VACUUM_RESET_MS)
-  }
-
-  return (
-    <button type="button" className={`${styles.tile} ${styles.vacuum}`} onClick={start} disabled={state.busy}>
-      <VacuumIcon className={styles.tileIcon} />
-      <span className={styles.tileTitle}>Hoover</span>
-      <span className={styles.tileSub}>{state.message}</span>
-    </button>
-  )
+    update()
+    const id = setInterval(update, out ? 60 * 1000 : 3 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [out])
+  return status
 }
 
 // "4 jobs left today", refreshed every minute.
@@ -109,6 +99,8 @@ export default function Stauperle13() {
   const countdown = useNextCountdown()
   const solar = useSolarNudge()
   const notes = useNoteSummary()
+  const hoover = useHoover()
+  const hooverTodo = problems(hoover)
 
   useEffect(() => {
     const update = () => setSchool(schoolSummary(new Date()))
@@ -123,6 +115,8 @@ export default function Stauperle13() {
     { href: '/stauperle13/todo', title: 'To-dos', sub: todo, Icon: ChecklistIcon, accent: styles.todo },
     { href: '/stauperle13/countdowns', title: countdown.title, sub: countdown.sub, Icon: HourglassIcon, accent: styles.countdown },
     { href: '/stauperle13/sunbank', title: 'Sunbank', sub: solar?.nudge?.short || (solar ? `Battery ${solar.charge}%` : 'Solar & battery'), Icon: SunbankIcon, accent: styles.sun },
+    { href: '/stauperle13/hoover', title: 'Hoover', Icon: VacuumIcon, accent: styles.vacuum,
+      sub: !hoover?.ok ? 'Tap to clean' : hoover.error || hoover.state === 'error' ? 'Needs help!' : isOut(hoover) ? `${stateLabel(hoover)}${hoover.cleanPercent != null && isCleaning(hoover) ? ` · ${hoover.cleanPercent}%` : ''}` : `${stateLabel(hoover)} · ${hoover.battery}%` },
   ]
 
   return (
@@ -143,9 +137,8 @@ export default function Stauperle13() {
               <span className={styles.tileSub}>{sub}</span>
             </Link>
           ))}
-          <VacuumTile />
         </nav>
-        <TakeToday solar={solar?.nudge} notes={notes} />
+        <TakeToday solar={solar?.nudge} notes={notes} hoover={hooverTodo} />
       </div>
     </KioskLayout>
   )

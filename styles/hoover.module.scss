@@ -1,0 +1,132 @@
+// The hoover page (/stauperle13/hoover). The page and notice come from todo.module.scss.
+
+$bg: #0f1720;
+$surface: #1a2532;
+$surface-active: #24364a;
+$text: #f2f5f8;
+$muted: #8fa3b8;
+$accent: #3ddc97;
+$hoover: #b18cff;
+$warn: #ffb020;
+$danger: #ff5c7a;
+
+.layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: 0.9rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 22px;
+  background: $surface;
+
+  h3 { margin: 0; color: $muted; font-size: 0.95rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+}
+
+.now { grid-row: span 3; }
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  h2 { margin: 0 0 0.3rem; font-size: clamp(1.6rem, 5vh, 2.2rem); font-weight: 600; }
+}
+
+.icon {
+  flex: none;
+  width: clamp(56px, 12vh, 80px);
+  height: clamp(56px, 12vh, 80px);
+  color: $hoover;
+}
+
+.spin { animation: spin 3s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+.battery { color: $muted; font-size: 1.05rem; }
+
+.progress {
+  display: grid;
+  gap: 0.4rem;
+  color: $muted;
+}
+
+.bar {
+  position: relative;
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: $bg;
+  overflow: hidden;
+
+  span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px;
+    background: $hoover;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.big {
+  flex: 1 1 10rem;
+  min-height: 64px;
+  border: 0;
+  border-radius: 18px;
+  background: $surface-active;
+  font-size: 1.2rem !important;
+  font-weight: 600;
+
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+
+.offline { margin: 0; color: $muted; }
+
+.problems {
+  border-left: 6px solid $warn;
+
+  ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 1.1rem; }
+}
+
+.last {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+
+  b { font-size: 1.2rem; font-weight: 600; }
+  span { color: $muted; }
+}
+
+.parts {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr) 3rem;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  b { text-align: right; font-weight: 600; }
+  .bar span { background: $accent; }
+}
+
+.worn {
+  color: $warn;
+
+  .bar span { background: $warn !important; }
+}

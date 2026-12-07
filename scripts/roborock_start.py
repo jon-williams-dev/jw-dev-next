@@ -13,6 +13,10 @@ Pi, once, from the project folder:
 Which clean: set ROBOROCK_ROUTINE (in .env.local on the Pi) to the name of a routine made in the
 Roborock app, and `start` runs that. Without it, it's the vacuum's default full clean. `routines`
 lists the names this account has.
+
+`status` prints what it's doing, its battery, any problem, the dock's bins and tanks, the last
+clean and how worn the brushes and filter are; `pause` and `home` (back to the dock) do what they
+say. Each prints one JSON line.
 """
 import asyncio
 import json
@@ -71,6 +75,97 @@ async def list_routines():
         await manager.close()
 
 
+async def connected(vacuum):
+    """Waits for the connection the manager makes in the background; a slow start takes a moment."""
+    for _ in range(CONNECT_TIMEOUT * 2):
+        if vacuum.is_connected:
+            return
+        await asyncio.sleep(0.5)
+    raise RuntimeError(f'Could not reach {vacuum.name}')
+
+
+def code_name(code):
+    """'main_brush_jammed' → 'Main brush jammed'."""
+    if code is None:
+        return None
+    name = getattr(code, 'display_name', None) or getattr(code, 'name', None) or str(code)
+    return name.replace('_', ' ').strip().capitalize()
+
+
+def percent_left(work, left):
+    """How much life is left, from seconds worked and seconds left."""
+    if work is None or left is None or work + left <= 0:
+        return None
+    return max(0, min(100, round(100 * left / (work + left))))
+
+
+async def status():
+    manager, vacuum = await open_vacuum()
+    try:
+        await connected(vacuum)
+        props = vacuum.v1_properties
+        st = props.status
+        await st.refresh()
+        result = {
+            'ok': True,
+            'name': vacuum.name,
+            'state': getattr(st.state, 'name', None),
+            'stateLabel': code_name(st.state),
+            'battery': st.battery,
+            'cleanPercent': getattr(st, 'clean_percent', None),
+            'cleanTimeS': st.clean_time,
+            'cleanAreaM2': st.square_meter_clean_area,
+            'error': code_name(st.error_code) if st.error_code is not None and getattr(st.error_code, 'value', st.error_code) not in (0, None) else None,
+            'dockError': code_name(st.dock_error_status) if getattr(st, 'dock_error_status', None) is not None and getattr(st.dock_error_status, 'value', 0) not in (0, None) else None,
+            'dock': {},
+        }
+        for key, attr in (('dustBag', 'dust_bag_status'), ('cleanWater', 'clear_water_box_status'), ('dirtyWater', 'dirty_water_box_status')):
+            try:
+                value = getattr(st, attr, None)
+            except Exception:  # an older or different model: not reported
+                value = None
+            if value is not None:
+                result['dock'][key] = value.name
+
+        try:
+            summary = props.clean_summary
+            await summary.refresh()
+            last = summary.last_clean_record
+            if last is not None:
+                result['lastClean'] = {
+                    'begin': last.begin, 'end': last.end, 'durationS': last.duration,
+                    'areaM2': last.square_meter_area, 'complete': bool(last.complete) if last.complete is not None else None,
+                }
+        except Exception as e:  # the rest is still worth showing
+            result['lastCleanError'] = str(e) or type(e).__name__
+
+        try:
+            c = props.consumables
+            await c.refresh()
+            parts = [
+                ('Main brush', c.main_brush_work_time, c.main_brush_time_left),
+                ('Side brush', c.side_brush_work_time, c.side_brush_time_left),
+                ('Filter', c.filter_work_time, c.filter_time_left),
+                ('Sensors (clean them)', c.sensor_dirty_time, c.sensor_time_left),
+            ]
+            result['parts'] = [{'name': n, 'left': percent_left(w, l)} for n, w, l in parts if percent_left(w, l) is not None]
+        except Exception as e:
+            result['partsError'] = str(e) or type(e).__name__
+        return result
+    finally:
+        await manager.close()
+
+
+async def send_command(name):
+    manager, vacuum = await open_vacuum()
+    try:
+        await connected(vacuum)
+        await vacuum.v1_properties.command.send(RoborockCommand.APP_PAUSE if name == 'pause' else RoborockCommand.APP_CHARGE)
+        return {'ok': True, 'name': vacuum.name}
+    finally:
+        await manager.close()
+
+
 async def start():
     wanted = os.environ.get('ROBOROCK_ROUTINE', '').strip()
     manager, vacuum = await open_vacuum()
@@ -85,13 +180,7 @@ async def start():
             await vacuum.v1_properties.routines.execute_routine(routine.id)
             return {'ok': True, 'name': f'{vacuum.name}: {routine.name}'}
 
-        # The manager connects in the background; give it a moment on a slow start.
-        for _ in range(CONNECT_TIMEOUT * 2):
-            if vacuum.is_connected:
-                break
-            await asyncio.sleep(0.5)
-        else:
-            raise RuntimeError(f'Could not reach {vacuum.name}')
+        await connected(vacuum)
         await vacuum.v1_properties.command.send(RoborockCommand.APP_START)
         return {'ok': True, 'name': vacuum.name}
     finally:
@@ -104,14 +193,15 @@ def main():
         asyncio.run(login(sys.argv[2]))
     elif command == 'routines':
         asyncio.run(list_routines())
-    elif command == 'start':
+    elif command in ('start', 'status', 'pause', 'home'):
+        run = start() if command == 'start' else status() if command == 'status' else send_command(command)
         try:
-            print(json.dumps(asyncio.run(start())))
+            print(json.dumps(asyncio.run(run)))
         except Exception as e:  # reported to the kiosk as JSON, not a traceback
             print(json.dumps({'ok': False, 'error': str(e) or type(e).__name__}))
             sys.exit(1)
     else:
-        print('Usage: roborock_start.py login <email> | routines | start', file=sys.stderr)
+        print('Usage: roborock_start.py login <email> | routines | start | status | pause | home', file=sys.stderr)
         sys.exit(2)
 
 

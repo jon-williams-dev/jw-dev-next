@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import KioskLayout, { kioskFetch } from '../../components/kiosk_layout'
 import WeatherWidget from '../../components/weather_widget'
 import TakeToday from '../../components/take_today'
-import { CalendarIcon, ChecklistIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
+import { CalendarIcon, ChecklistIcon, HourglassIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
 import styles from '../../styles/stauperle.module.scss'
 
@@ -57,11 +57,38 @@ function useTodoSummary() {
   return summary
 }
 
+// The next countdown: "16 days" to the Christmas holidays, refreshed every half hour.
+function useNextCountdown() {
+  const [next, setNext] = useState({ title: 'Countdowns', sub: 'Birthdays & holidays' })
+
+  useEffect(() => {
+    const update = async () => {
+      try {
+        const res = await kioskFetch('/api/countdowns', { cache: 'no-store' })
+        if (!res.ok) return
+        const item = (await res.json()).items?.[0]
+        if (!item) return
+        const what = item.kind === 'birthday' ? `${item.name}’s birthday` : item.name
+        setNext(item.on
+          ? { title: 'Holidays!', sub: `${item.left} day${item.left === 1 ? '' : 's'} left` }
+          : item.days === 0
+            ? { title: 'Today!', sub: what }
+            : { title: `${item.days} day${item.days === 1 ? '' : 's'}`, sub: `to ${what}` })
+      } catch { }
+    }
+    update()
+    const id = setInterval(update, 30 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [])
+  return next
+}
+
 export default function Stauperle13() {
   // Client-only so the time-dependent summary never mismatches the server render.
   const [school, setSchool] = useState('Timetables')
 
   const todo = useTodoSummary()
+  const countdown = useNextCountdown()
 
   useEffect(() => {
     const update = () => setSchool(schoolSummary(new Date()))
@@ -74,6 +101,7 @@ export default function Stauperle13() {
     { href: '/stauperle13/calendar', title: 'Family Calendar', sub: 'What’s on today & this week', Icon: CalendarIcon, accent: styles.calendar },
     { href: '/stauperle13/school', title: 'School', sub: school, Icon: SchoolIcon, accent: styles.school },
     { href: '/stauperle13/todo', title: 'To-dos', sub: todo, Icon: ChecklistIcon, accent: styles.todo },
+    { href: '/stauperle13/countdowns', title: countdown.title, sub: countdown.sub, Icon: HourglassIcon, accent: styles.countdown },
     { href: '/stauperle13/sunbank', title: 'Sunbank', sub: 'Solar & battery', Icon: SunbankIcon, accent: styles.sun },
   ]
 

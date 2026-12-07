@@ -8,7 +8,8 @@
 // again on Done, on leaving the page, or when the screen goes back home when nobody's using it.
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import KioskLayout, { PairForm, isKioskMode, kioskFetch, parentKey, setParentKey } from '../../components/kiosk_layout'
+import KioskLayout, { PairForm, kioskFetch } from '../../components/kiosk_layout'
+import { ParentUnlock, pinRejected, useParents } from '../../components/parent_unlock'
 import Earnings from '../../components/todo_earnings'
 import { JOKE_SETS } from '../../lib/jokes'
 import {
@@ -105,10 +106,7 @@ export default function Todo() {
     const { data, error, load, send } = useTodo()
     const [day, setDay] = useState(null) // the day shown; null = today
     const [kid, setKidRaw] = useState(1) // the child shown on a phone
-    const [editing, setEditing] = useState(false)
-    const [unlocking, setUnlocking] = useState(false)
-    const [kiosk, setKiosk] = useState(true) // until known: treated as the hallway screen
-    const [unlockedHere, setUnlockedHere] = useState(false) // the hallway screen: PIN entered, not locked again
+    const { kiosk, parent, editing, setEditing, unlocking, setUnlocking, lock, unlock } = useParents(data ? data.parent : undefined, load)
     const [notice, setNotice] = useState(null)
     const [earnings, setEarnings] = useState(false) // the Earnings overview instead of the lists
     const [printer, setPrinter] = useState(false) // a receipt printer on this server (the hallway Pi's)
@@ -118,13 +116,7 @@ export default function Todo() {
     }, [])
 
     useEffect(() => {
-        const hallway = isKioskMode()
-        setKiosk(hallway)
-        // The hallway screen never keeps a PIN (one saved before it became the hallway screen is
-        // dropped), and locks again when the page is left.
-        if (hallway) setParentKey('')
         try { const k = Number(localStorage.getItem(KID_STORAGE)); if (k) setKidRaw(k) } catch { }
-        return () => { if (hallway) setParentKey('', false) }
     }, [])
     const setKid = (k) => {
         setKidRaw(k)
@@ -141,10 +133,6 @@ export default function Todo() {
     const shown = day && today && day >= first ? day : today
     const past = shown < today
     const [archived, reloadArchive] = useArchive(shown, today)
-    const parent = Boolean(data?.parent) && (!kiosk || unlockedHere)
-    const lock = () => { setEditing(false); if (kiosk) { setParentKey('', false); setUnlockedHere(false); load() } }
-    // A PIN that stopped working (changed on the server) leaves editing.
-    useEffect(() => { if (data && !data.parent) setEditing(false) }, [data])
 
     const act = async (body, change) => {
         const answer = await send(body, change)
@@ -189,9 +177,9 @@ export default function Todo() {
             <div className={styles.page}>
                 {unlocking && !parent && (
                     <ParentUnlock
-                        rejected={Boolean(parentKey()) && data && !data.parent}
+                        rejected={pinRejected(data ? data.parent : undefined)}
                         hallway={kiosk}
-                        onUnlock={async (pin) => { setParentKey(pin, !kiosk); setUnlockedHere(kiosk); await load(); setUnlocking(false); setEditing(true) }}
+                        onUnlock={unlock}
                         onCancel={() => setUnlocking(false)}
                     />
                 )}
@@ -288,22 +276,6 @@ function PrintLists({ data, day, today, onClose }) {
                 </button>
             </div>
         </div>
-    )
-}
-
-function ParentUnlock({ rejected, hallway, onUnlock, onCancel }) {
-    const [pin, setPin] = useState('')
-    return (
-        <form className={styles.unlock} onSubmit={(e) => { e.preventDefault(); if (pin.trim()) onUnlock(pin) }}>
-            <label>
-                <span>{rejected ? 'That PIN wasn’t accepted, try again' : hallway ? 'Parents’ PIN (asked each time on this screen)' : 'Parents’ PIN, to change the lists from this phone'}</span>
-                <input type="password" inputMode="numeric" autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} autoFocus />
-            </label>
-            <div className={styles.unlockButtons}>
-                <button type="button" onClick={onCancel}>Cancel</button>
-                <button type="submit" className={styles.primary}>Unlock</button>
-            </div>
-        </form>
     )
 }
 

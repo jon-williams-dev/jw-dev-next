@@ -238,3 +238,13 @@ export function ChecklistIcon(props) {
     </svg>
   )
 }
+
+export function HourglassIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M6 3h12M6 21h12" />
+      <path d="M7 3c0 4.5 5 6 5 9s-5 4.5-5 9M17 3c0 4.5-5 6-5 9s5 4.5 5 9" />
+      <path d="M9.5 18.5c1-.9 1.8-1.3 2.5-1.3s1.5.4 2.5 1.3" />
+    </svg>
+  )
+}

@@ -457,11 +457,11 @@ $gap: clamp(0.75rem, 3vw, 1.75rem);
   grid-auto-rows: minmax(0, 1fr);
   gap: $gap;
 
-  // Sunbank and the Hoover share a row, leaving the room to the others.
+  // To-dos and Countdowns share a row, and Sunbank and the Hoover, leaving the room to the others.
   > * { grid-column: span 2; }
-  > .sun, > .vacuum { grid-column: span 1; }
-  > .sun .tileTitle, > .vacuum .tileTitle { font-size: clamp(1.1rem, 4.2vh, 2rem); }
-  > .sun .tileIcon, > .vacuum .tileIcon { width: clamp(34px, 8vh, 64px); height: clamp(34px, 8vh, 64px); }
+  > .todo, > .countdown, > .sun, > .vacuum { grid-column: span 1; }
+  > .todo .tileTitle, > .countdown .tileTitle, > .sun .tileTitle, > .vacuum .tileTitle { font-size: clamp(1.1rem, 4.2vh, 2rem); }
+  > .todo .tileIcon, > .countdown .tileIcon, > .sun .tileIcon, > .vacuum .tileIcon { width: clamp(34px, 8vh, 64px); height: clamp(34px, 8vh, 64px); }
 }
 
 .tile {
@@ -519,6 +519,10 @@ $gap: clamp(0.75rem, 3vw, 1.75rem);
 
 .todo {
   --accent: #{$todo};
+}
+
+.countdown {
+  --accent: #b18cff;
 }
 
 .vacuum {

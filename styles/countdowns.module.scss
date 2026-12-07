@@ -1,0 +1,116 @@
+// Countdowns (/stauperle13/countdowns): a card per birthday and holiday, the soonest first. The page
+// itself, the header buttons and the PIN form come from todo.module.scss.
+
+$bg: #0f1720;
+$surface: #1a2532;
+$surface-active: #24364a;
+$text: #f2f5f8;
+$muted: #8fa3b8;
+$birthday: #ff6fa8;
+$holiday: #3ddc97;
+$christmas: #ff5c5c;
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  --tone: #{$holiday};
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 20px;
+  background: $surface;
+  border-left: 6px solid var(--tone);
+}
+
+.birthday { --tone: #{$birthday}; }
+.christmas { --tone: #{$christmas}; }
+
+.today { background: color-mix(in srgb, var(--tone) 22%, $surface); }
+
+.number {
+  min-width: 4.2rem;
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+  color: var(--tone);
+
+  b { font-size: clamp(2rem, 7vh, 2.8rem); font-weight: 700; }
+  small { font-size: 0.8rem; color: $muted; margin-top: 0.2rem; }
+}
+
+.what {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+
+  strong { color: $text; font-size: 1.2rem; font-weight: 600; overflow-wrap: break-word; }
+  span { color: $muted; font-size: 0.92rem; }
+}
+
+.number b.now { font-size: clamp(1.3rem, 4.5vh, 1.7rem); }
+
+// Parents: the birthdays, with remove, and a form to add one.
+.birthdays {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-radius: 20px;
+  background: $surface;
+
+  h2 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+}
+
+.birthdayRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid $surface-active;
+
+  span { flex: 1; min-width: 0; }
+  small { color: $muted; margin-left: 0.4rem; }
+
+  button {
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: 12px;
+    background: $surface-active;
+  }
+}
+
+.addBirthday {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 11rem) auto;
+  gap: 0.5rem;
+
+  button {
+    min-width: 4.5rem;
+    border: 0;
+    border-radius: 12px;
+    font-size: 1rem;
+
+    &:disabled { opacity: 0.4; cursor: default; }
+  }
+
+  @media (max-width: 719px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    input:first-child { grid-column: 1 / -1; }
+  }
+}
+
+.note {
+  margin: 0;
+  color: $muted;
+  font-size: 0.9rem;
+}

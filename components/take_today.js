@@ -1,5 +1,6 @@
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { BagIcon, BinIcon, CoatIcon, SnowflakeIcon, SunIcon, UmbrellaIcon } from './kiosk_icons'
+import { BagIcon, BinIcon, BrushIcon, CoatIcon, NoteIcon, SnowflakeIcon, SunIcon, UmbrellaIcon } from './kiosk_icons'
 import { BIN_TYPES, binsOn, planEnds } from '../lib/stauperle_bins'
 import { TIMETABLES, WEEKDAYS, focusDay, kitFor } from '../lib/stauperle_timetables'
 import styles from '../styles/stauperle.module.scss'
@@ -59,7 +60,21 @@ function binReminders(now) {
   return reminders
 }
 
-export default function TakeToday({ solar }) {
+const NOTES_SHOWN = 3
+const NOTE_CHARS = 48
+
+// The message board's notes, newest first: "Dad: Back at 6, pizza in the…", "Isla drew something".
+function noteChips(notes) {
+  const chips = notes.slice(0, NOTES_SHOWN).map(n => {
+    const words = n.text.replace(/\s+/g, ' ')
+    const text = words ? `${n.from ? `${n.from}: ` : ''}${words.length > NOTE_CHARS ? `${words.slice(0, NOTE_CHARS - 1).trimEnd()}…` : words}` : `${n.from || 'Someone'} drew something`
+    return { key: n.id, href: '/stauperle13/notes', Icon: n.image && !words ? BrushIcon : NoteIcon, color: '#ffe28a', text }
+  })
+  if (notes.length > NOTES_SHOWN) chips.push({ key: 'more', href: '/stauperle13/notes', Icon: NoteIcon, color: '#ffe28a', text: `+${notes.length - NOTES_SHOWN} more` })
+  return chips
+}
+
+export default function TakeToday({ solar, notes = [] }) {
   const [now, setNow] = useState(null)
   const [weather, setWeather] = useState(null)
 
@@ -81,6 +96,7 @@ export default function TakeToday({ solar }) {
   const day = WEEKDAYS[index]
   const label = isToday ? 'Today' : isTomorrow ? 'Tomorrow' : day.long
   const items = [
+    ...noteChips(notes),
     // Spare solar power is about right now, so only on today's strip.
     ...(solar && isToday ? [{ Icon: SunIcon, color: solar.level === 'free' ? '#3ddc97' : '#ffb020', text: solar.text }] : []),
     ...binReminders(now),
@@ -94,14 +110,17 @@ export default function TakeToday({ solar }) {
   return (
     <section className={styles.takeToday}>
       <span className={styles.takeTodayLabel}>{label}</span>
-      {items.map(({ Icon, color, colors, text }) => (
-        <span key={text} className={styles.takeTodayItem}>
+      {items.map(({ key, href, Icon, color, colors, text }) => {
+        const inside = <>
           {colors
             ? colors.map(color => <span key={color} className={styles.binDot} style={{ background: color }} aria-hidden="true" />)
             : <Icon className={styles.takeTodayIcon} style={{ color }} />}
           {' '}{text}
-        </span>
-      ))}
+        </>
+        return href
+          ? <Link key={key} href={href} className={`${styles.takeTodayItem} ${styles.takeTodayNote}`}>{inside}</Link>
+          : <span key={key || text} className={styles.takeTodayItem}>{inside}</span>
+      })}
     </section>
   )
 }

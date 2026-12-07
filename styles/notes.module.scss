@@ -1,0 +1,234 @@
+// The family message board (/stauperle13/notes): notes and drawings as sticky notes on a board.
+// The page, buttons and form bits come from todo.module.scss.
+
+$bg: #0f1720;
+$surface: #1a2532;
+$surface-active: #24364a;
+$text: #f2f5f8;
+$muted: #8fa3b8;
+$accent: #3ddc97;
+$ink: #1d1a14;
+
+.buttonIcon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  vertical-align: -0.2em;
+
+  @media (max-width: 719px) { width: 1.4em; height: 1.4em; margin-right: 0; }
+}
+
+// On a phone the header buttons are just their icons.
+.buttonText {
+  @media (max-width: 719px) { display: none; }
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+}
+
+// A sticky note: coloured paper for words; a drawing sits on a dark card so its bright ink shows.
+.note {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem 1rem 0.7rem;
+  border-radius: 6px 6px 18px 6px;
+  background: var(--paper);
+  color: $ink;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  transform: rotate(var(--tilt));
+
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: rgba(29, 26, 20, 0.7);
+
+    span { flex: 1; min-width: 0; }
+    b { color: $ink; }
+  }
+}
+
+.note:has(.drawing) {
+  background: $surface;
+  color: $text;
+  border-top: 6px solid var(--paper);
+
+  footer, footer b { color: $muted; }
+  footer b { color: $text; }
+}
+
+.text {
+  margin: 0;
+  font-size: clamp(1.15rem, 3.2vh, 1.45rem);
+  line-height: 1.3;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.drawing {
+  width: 100%;
+  aspect-ratio: 1000 / 560;
+  border-radius: 10px;
+  background: $bg;
+}
+
+.done {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+  font-size: 1.4rem;
+}
+
+.note:has(.drawing) .done { background: $surface-active; color: $text; }
+
+.undo {
+  margin-left: 0.8rem;
+  border: 0;
+  background: none;
+  color: $accent !important;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.emptyButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 56px;
+    padding: 0 1.4rem;
+    border: 0;
+    border-radius: 16px;
+    background: $surface;
+    font-size: 1.1rem;
+
+    svg { width: 1.4em; height: 1.4em; color: $accent; }
+  }
+}
+
+// Writing or drawing a note.
+.compose {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: $surface;
+
+  textarea {
+    min-height: 6rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid $surface-active;
+    border-radius: 12px;
+    background: $bg;
+    color: $text;
+    font: inherit;
+    font-size: 1.15rem;
+    resize: vertical;
+
+    &:focus { outline: 2px solid $accent; outline-offset: 1px; }
+  }
+}
+
+.from {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.fromChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  button {
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid $surface-active;
+    border-radius: 999px;
+    background: $bg;
+    font-size: 0.95rem;
+  }
+
+  input { flex: 1 1 10rem; }
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.inks {
+  display: flex;
+  gap: 0.4rem;
+
+  button {
+    width: 40px;
+    height: 40px;
+    border: 3px solid $surface;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px $surface-active;
+  }
+}
+
+.inkOn { box-shadow: 0 0 0 3px $text !important; }
+
+.sizes {
+  display: flex;
+  gap: 0.3rem;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid $surface-active;
+    border-radius: 12px;
+    background: $bg;
+  }
+
+  i { display: block; border-radius: 50%; }
+}
+
+.tool {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 12px;
+  background: $surface-active;
+
+  &:disabled { opacity: 0.4; cursor: default; }
+}
+
+.toolsEnd {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.canvas {
+  justify-self: center;
+  width: min(100%, calc(52vh * 1000 / 560)); // the whole canvas in view on the hallway screen
+  aspect-ratio: 1000 / 560;
+  border-radius: 14px;
+  background: $bg;
+  touch-action: none;
+  cursor: crosshair;
+}

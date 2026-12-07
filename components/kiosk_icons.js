@@ -248,3 +248,22 @@ export function HourglassIcon(props) {
     </svg>
   )
 }
+
+export function NoteIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v10.5l-5 5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Z" />
+      <path d="M15.5 20.5V17a1.5 1.5 0 0 1 1.5-1.5h3.5M7.5 8.5h9M7.5 12.5h6" />
+    </svg>
+  )
+}
+
+export function BrushIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M20 4 10.5 13.5" />
+      <path d="M10.5 13.5c-2-.4-4.2.6-4.6 3-.3 1.6-.9 2.6-2.4 3.2 3.2 1 7.6.4 8.2-3.4.2-1.2-.2-2.2-1.2-2.8Z" />
+      <path d="m17.5 6.5 0 0" />
+    </svg>
+  )
+}

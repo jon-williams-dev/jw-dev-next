@@ -4,7 +4,7 @@ import KioskLayout, { kioskFetch } from '../../components/kiosk_layout'
 import WeatherWidget from '../../components/weather_widget'
 import TakeToday from '../../components/take_today'
 import { useSolarNudge } from '../../components/solar_nudge'
-import { CalendarIcon, ChecklistIcon, HourglassIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
+import { CalendarIcon, ChecklistIcon, HourglassIcon, NoteIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
 import styles from '../../styles/stauperle.module.scss'
 
@@ -84,6 +84,23 @@ function useNextCountdown() {
   return next
 }
 
+// The message board's notes, without their drawings, refreshed every minute.
+function useNoteSummary() {
+  const [notes, setNotes] = useState([])
+  useEffect(() => {
+    const update = async () => {
+      try {
+        const res = await kioskFetch('/api/notes?summary=1', { cache: 'no-store' })
+        if (res.ok) setNotes((await res.json()).notes || [])
+      } catch { }
+    }
+    update()
+    const id = setInterval(update, 60 * 1000)
+    return () => clearInterval(id)
+  }, [])
+  return notes
+}
+
 export default function Stauperle13() {
   // Client-only so the time-dependent summary never mismatches the server render.
   const [school, setSchool] = useState('Timetables')
@@ -91,6 +108,7 @@ export default function Stauperle13() {
   const todo = useTodoSummary()
   const countdown = useNextCountdown()
   const solar = useSolarNudge()
+  const notes = useNoteSummary()
 
   useEffect(() => {
     const update = () => setSchool(schoolSummary(new Date()))
@@ -109,6 +127,9 @@ export default function Stauperle13() {
 
   return (
     <KioskLayout home actions={<>
+      <Link href="/stauperle13/notes" className={styles.notesButton} aria-label={notes.length ? `Notes (${notes.length})` : 'Notes'}>
+        <NoteIcon />{notes.length > 0 && <span className={styles.notesBadge}>{notes.length}</span>}
+      </Link>
       <Link href="/stauperle13/should" className={styles.shouldButton} aria-label="Should I…?"><QuestionIcon /></Link>
       <Link href="/stauperle13/overlap" className={styles.overlapButton} aria-label="Projects"><OverlapIcon /></Link>
     </>}>
@@ -124,7 +145,7 @@ export default function Stauperle13() {
           ))}
           <VacuumTile />
         </nav>
-        <TakeToday solar={solar?.nudge} />
+        <TakeToday solar={solar?.nudge} notes={notes} />
       </div>
     </KioskLayout>
   )

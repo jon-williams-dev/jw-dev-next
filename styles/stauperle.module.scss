@@ -145,6 +145,32 @@ $todo: #ff8a5c;
   }
 }
 
+// Home header: the message board, with how many notes are up.
+.notesButton {
+  @extend .shouldButton;
+  position: relative;
+  color: #ffe28a;
+
+  &:hover,
+  &:focus { color: #ffe28a; }
+}
+
+.notesBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #ff6fa8;
+  color: #0f1720;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
 // Home header: the way into the JW Overlap Chart timelines, as the logo's three circles.
 .overlapButton {
   @extend .shouldButton;
@@ -432,6 +458,13 @@ $gap: clamp(0.75rem, 3vw, 1.75rem);
   background: $surface;
   font-size: clamp(0.9rem, 2.8vh, 1.25rem);
   line-height: 1.2;
+}
+
+a.takeTodayNote {
+  color: $text;
+  background: color-mix(in srgb, #ffe28a 14%, $surface);
+
+  &:hover, &:focus { color: $text; }
 }
 
 .takeTodayIcon {

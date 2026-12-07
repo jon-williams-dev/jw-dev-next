@@ -6,7 +6,7 @@ import TakeToday from '../../components/take_today'
 import { useSolarNudge } from '../../components/solar_nudge'
 import { CalendarIcon, ChecklistIcon, HourglassIcon, NoteIcon, OverlapIcon, QuestionIcon, SchoolIcon, SunbankIcon, VacuumIcon } from '../../components/kiosk_icons'
 import { schoolSummary } from '../../lib/stauperle_timetables'
-import { isCleaning, isOut, problems, stateLabel } from '../../lib/hoover'
+import { isCleaning, isOut, lastRunLabel, needsRun, problems, stateLabel } from '../../lib/hoover'
 import styles from '../../styles/stauperle.module.scss'
 
 // The hoover's state for its tile, and anything that needs a person: every minute while it's out,
@@ -100,7 +100,7 @@ export default function Stauperle13() {
   const solar = useSolarNudge()
   const notes = useNoteSummary()
   const hoover = useHoover()
-  const hooverTodo = problems(hoover)
+  const hooverTodo = [...problems(hoover), ...(needsRun(hoover) ? ['The hoover hasn’t run today'] : [])]
 
   useEffect(() => {
     const update = () => setSchool(schoolSummary(new Date()))
@@ -116,7 +116,7 @@ export default function Stauperle13() {
     { href: '/stauperle13/countdowns', title: countdown.title, sub: countdown.sub, Icon: HourglassIcon, accent: styles.countdown },
     { href: '/stauperle13/sunbank', title: 'Sunbank', sub: solar?.nudge?.short || (solar ? `Battery ${solar.charge}%` : 'Solar & battery'), Icon: SunbankIcon, accent: styles.sun },
     { href: '/stauperle13/hoover', title: 'Hoover', Icon: VacuumIcon, accent: styles.vacuum,
-      sub: !hoover?.ok ? 'Tap to clean' : hoover.error || hoover.state === 'error' ? 'Needs help!' : isOut(hoover) ? `${stateLabel(hoover)}${hoover.cleanPercent != null && isCleaning(hoover) ? ` · ${hoover.cleanPercent}%` : ''}` : `${stateLabel(hoover)} · ${hoover.battery}%` },
+      sub: !hoover?.ok ? 'Tap to clean' : hoover.error || hoover.state === 'error' ? 'Needs help!' : isOut(hoover) ? `${stateLabel(hoover)}${hoover.cleanPercent != null && isCleaning(hoover) ? ` · ${hoover.cleanPercent}%` : ''}` : lastRunLabel(hoover) || `${stateLabel(hoover)} · ${hoover.battery}%` },
   ]
 
   return (

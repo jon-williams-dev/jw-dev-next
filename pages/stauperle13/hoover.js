@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import KioskLayout, { PairForm, kioskFetch } from '../../components/kiosk_layout'
 import { VacuumIcon } from '../../components/kiosk_icons'
-import { duration, isCleaning, isOut, problems, stateLabel } from '../../lib/hoover'
+import { duration, isCleaning, isOut, lastRun, problems, ranToday, stateLabel } from '../../lib/hoover'
 import base from '../../styles/todo.module.scss'
 import styles from '../../styles/hoover.module.scss'
 
@@ -139,12 +139,13 @@ export default function Hoover() {
                             </section>
                         )}
 
-                        {data.lastClean && (
-                            <section className={styles.card}>
+                        {lastRun(data) && (
+                            <section className={`${styles.card} ${ranToday(data) ? '' : styles.notToday}`}>
                                 <h3>Last clean</h3>
                                 <p className={styles.last}>
-                                    <b>{when(data.lastClean.begin)}</b>
-                                    <span>{[data.lastClean.areaM2 != null && `${data.lastClean.areaM2} m²`, data.lastClean.durationS != null && duration(data.lastClean.durationS), data.lastClean.complete === false && 'didn’t finish'].filter(Boolean).join(' · ')}</span>
+                                    <b>{when(lastRun(data))}</b>
+                                    {data.lastClean && <span>{[data.lastClean.areaM2 != null && `${data.lastClean.areaM2} m²`, data.lastClean.durationS != null && duration(data.lastClean.durationS), data.lastClean.complete === false && 'didn’t finish'].filter(Boolean).join(' · ')}</span>}
+                                    {!ranToday(data) && !out && <span className={styles.due}>It hasn’t run today: it should run at least once a day.</span>}
                                 </p>
                             </section>
                         )}

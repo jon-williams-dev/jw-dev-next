@@ -115,6 +115,7 @@ async def status():
             'cleanPercent': getattr(st, 'clean_percent', None),
             'cleanTimeS': st.clean_time,
             'cleanAreaM2': st.square_meter_clean_area,
+            'lastCleanAt': getattr(st, 'last_clean_t', None),  # unix s; a fallback for the last clean's start
             'error': code_name(st.error_code) if st.error_code is not None and getattr(st.error_code, 'value', st.error_code) not in (0, None) else None,
             'dockError': code_name(st.dock_error_status) if getattr(st, 'dock_error_status', None) is not None and getattr(st.dock_error_status, 'value', 0) not in (0, None) else None,
             'dock': {},

@@ -97,7 +97,7 @@ export default function TakeToday({ solar, notes = [], hoover = [] }) {
   const label = isToday ? 'Today' : isTomorrow ? 'Tomorrow' : day.long
   const items = [
     ...noteChips(notes),
-    ...hoover.slice(0, 1).map(text => ({ key: `hoover-${text}`, href: '/stauperle13/hoover', Icon: VacuumIcon, color: '#ffb020', text: text.startsWith('Needs help') ? `Hoover ${text.toLowerCase()}` : text })),
+    ...hoover.slice(0, 2).map(text => ({ key: `hoover-${text}`, href: '/stauperle13/hoover', Icon: VacuumIcon, color: '#ffb020', text: text.startsWith('Needs help') ? `Hoover ${text.toLowerCase()}` : text })),
     // Spare solar power is about right now, so only on today's strip.
     ...(solar && isToday ? [{ Icon: SunIcon, color: solar.level === 'free' ? '#3ddc97' : '#ffb020', text: solar.text }] : []),
     ...binReminders(now),

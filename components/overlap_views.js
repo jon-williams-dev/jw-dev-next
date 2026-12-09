@@ -120,10 +120,30 @@ export function Links({ urls, max = Infinity }) {
 
 // Within a group any chosen value will do (Elena or Jonny); across groups all must match.
 // `today` keeps the items whose dates take in today, `overdue` those past their dates and not done.
-export const NO_FILTER = { hideDone: false, today: false, overdue: false, states: [], owners: [], priorities: [], efforts: [], tags: [] }
+// `text` is the search: every word in it must turn up somewhere in the item (see searchText).
+export const NO_FILTER = { text: '', hideDone: false, today: false, overdue: false, states: [], owners: [], priorities: [], efforts: [], tags: [] }
 const NOT_RATED = 'Not rated'
-export const isFiltering = (f) => f.hideDone || f.today || f.overdue || f.states.length > 0 || f.owners.length > 0 || f.priorities.length > 0 || f.efforts.length > 0 || f.tags.length > 0
-export const matches = (item, f) => !(f.hideDone && item.state === 'Done')
+const words = (text) => (text || '').toLowerCase().split(/\s+/).filter(Boolean)
+export const isFiltering = (f) => words(f.text).length > 0 || f.hideDone || f.today || f.overdue || f.states.length > 0 || f.owners.length > 0 || f.priorities.length > 0 || f.efforts.length > 0 || f.tags.length > 0
+
+// Everything about an item a search looks through: its reference, name, description, notes, owners,
+// tags, state, priority, who and what it's waiting for, and its links.
+const searchText = (item, project) => [
+    project ? ticket(project, item) : '', item.name, item.description, item.notes, item.owner, ...(item.tags || []),
+    item.state, item.priority, item.effort, item.blockedBy, item.blockedReason, ...(item.links || []),
+].filter(Boolean).join(' \n ').toLowerCase()
+
+// A word shaped like a reference (STA-12) only finds that item, not STA-120.
+const REF = /^[a-z0-9]+-\d+$/
+const found = (item, text, project) => {
+    const want = words(text)
+    if (!want.length) return true
+    const hay = searchText(item, project), ref = project ? ticket(project, item).toLowerCase() : ''
+    return want.every((w) => (REF.test(w) && ref ? ref === w : hay.includes(w)))
+}
+
+export const matches = (item, f, project) => found(item, f.text, project)
+    && !(f.hideDone && item.state === 'Done')
     && (!f.today || isToday(item, todayLocal()))
     && (!f.overdue || isOverdue(item, todayLocal()))
     && (!f.states.length || f.states.includes(item.state))
@@ -162,6 +182,43 @@ export function FilterBar({ project, filter, setFilter, count }) {
                 </span>
             )}
         </div>
+    )
+}
+
+// The search, above the item list (it narrows the chart too, like the chips). "/" jumps to it from anywhere on the page (not while typing or in a
+// dialog); Escape clears it, then leaves it.
+export function SearchBox({ project, value, onChange }) {
+    const ref = useRef(null)
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+            if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select, [contenteditable]')) return
+            e.preventDefault()
+            ref.current?.focus()
+            ref.current?.select()
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [])
+    const example = project.items.find((i) => i.number)
+    return (
+        <label className={styles.search}>
+            <span className={styles.searchField}>
+                <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                    <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M10.5 10.5l3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+                <span className={styles.srOnly}>Search the items</span>
+                <input ref={ref} type="search" value={value} enterKeyHint="search" autoComplete="off" spellCheck={false}
+                    placeholder={`Search: a word, a name${example ? `, ${ticket(project, example)}` : ''}…`}
+                    onChange={(e) => onChange(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key !== 'Escape') return
+                        if (value) { e.preventDefault(); onChange('') } else e.currentTarget.blur()
+                    }} />
+                {!value && <kbd aria-hidden="true">/</kbd>}
+            </span>
+        </label>
     )
 }
 

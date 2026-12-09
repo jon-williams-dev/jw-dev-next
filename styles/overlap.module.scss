@@ -348,6 +348,48 @@
   }
 }
 
+// The search box, above the item list.
+.search {
+  display: flex;
+  margin-bottom: 0.75rem;
+}
+
+.searchField {
+  position: relative;
+  flex: 1;
+
+  svg {
+    position: absolute;
+    left: 0.7rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  input[type='search'] {
+    padding-left: 2.1rem !important; // over the page's general input padding
+    padding-right: 2.2rem !important;
+  }
+
+  kbd {
+    position: absolute;
+    right: 0.6rem;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    pointer-events: none;
+
+    @media (hover: none) { display: none; } // no keyboard to press it on
+  }
+}
+
 .filterGroup {
   display: inline-flex;
   flex-wrap: wrap;

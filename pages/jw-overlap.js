@@ -11,7 +11,7 @@ import OverlapChart from '../components/overlap_chart'
 import Overview from '../components/overlap_overview'
 import { ActivityFeed, ItemActivity } from '../components/overlap_activity'
 import { useOverlapStore } from '../components/overlap_store'
-import { FilterBar, ItemDetails, ItemList, NO_FILTER, ProjectSummary, byDate, isFiltering, matches } from '../components/overlap_views'
+import { FilterBar, ItemDetails, ItemList, NO_FILTER, ProjectSummary, SearchBox, byDate, isFiltering, matches } from '../components/overlap_views'
 import styles from '../styles/overlap.module.scss'
 
 const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600', '700'] })
@@ -61,7 +61,7 @@ export default function OverlapPage() {
     useEffect(() => setFilter(NO_FILTER), [project?.id])
     const filtering = isFiltering(filter)
     const viewed = viewing && project?.items.find((i) => i.id === viewing)
-    const shown = project && filtering ? { ...project, items: project.items.filter((i) => matches(i, filter)) } : project
+    const shown = project && filtering ? { ...project, items: project.items.filter((i) => matches(i, filter, project)) } : project
 
     // Every change goes through here, so it can be undone, and goes in the activity log under whoever
     // this is (`note` in place of the details, as for a restore).
@@ -323,6 +323,7 @@ export default function OverlapPage() {
                                 <h2 id="items-title">Items <span className={styles.count}>{filtering ? `${shown.items.length} of ${project.items.length}` : project.items.length}</span></h2>
                                 {editable && project.manualOrder && <button type="button" onClick={sortByDate}>Sort by date</button>}
                             </div>
+                            {project.items.length > 1 && <SearchBox project={project} value={filter.text} onChange={(text) => setFilter((f) => ({ ...f, text }))} />}
                             {/* Reordering needs every row in view, so it's off while filtering. */}
                             <ItemList project={shown} active={active} setActive={setActive} onView={(item) => setViewing(item.id)} onOpen={editable ? setEditingItem : null} onShare={shareItem}
                                 onDelete={(item) => window.confirm(`Delete “${item.name}”?`) && deleteItem(item)}

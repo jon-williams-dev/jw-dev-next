@@ -71,7 +71,7 @@ export default function Overlap() {
     const today = new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD: progress moves on at midnight
     const project = useMemo(() => coloured(paced(numbered(current), today)), [current, today])
     const filtering = isFiltering(filter)
-    const shown = project && filtering ? { ...project, items: project.items.filter((i) => matches(i, filter)) } : project
+    const shown = project && filtering ? { ...project, items: project.items.filter((i) => matches(i, filter, project)) } : project
 
     const choose = (id) => {
         setChosen(id)
